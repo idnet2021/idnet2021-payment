@@ -1,83 +1,73 @@
 
-const html = `<!doctype html>
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+const html = `<!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0d172a">
 <title>IDNET2021 Payment</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f2f5fa;color:#17243b;font-family:Arial, sans-serif}
+body{margin:0;background:#f1f5f9;color:#17243b;font-family:Arial}
 header{background:#0d172a;color:white;padding:20px}
-header h2{margin:0}header small{color:#a9bdd5}
-main{max-width:1000px;margin:auto;padding:15px}
-.panel,.card{background:white;border:1px solid #e3e9f1;border-radius:14px;padding:16px;margin-bottom:14px}
-#login{max-width:420px;margin:50px auto}
-input,select,textarea{width:100%;padding:12px;border:1px solid #d5deea;border-radius:9px;margin:5px 0;font-size:15px}
-button{background:#0d9488;color:white;border:0;border-radius:9px;padding:11px 14px;font-weight:bold;margin:4px 2px;cursor:pointer}
-.secondary{background:#e8edf5;color:#17243b}
-.danger{background:#b42318}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.card small{color:#718096}.number{font-size:24px;font-weight:bold;margin-top:8px}
-.tabs{display:flex;overflow:auto;gap:5px;margin:12px 0}
-.tabs button{white-space:nowrap}
+main{max-width:950px;margin:auto;padding:15px}
+.panel,.card{background:white;padding:16px;border-radius:12px;margin:12px 0}
+input,select,button{width:100%;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #ddd;font-size:15px}
+button{background:#0d9488;color:white;border:0;font-weight:bold}
+.secondary{background:#475569}
 .hidden{display:none!important}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.row>*{flex:1;min-width:130px}
-.tablewrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:14px}
-td,th{text-align:left;padding:10px 7px;border-bottom:1px solid #e5eaf1}
-th{color:#718096}
-.muted{color:#718096;font-size:13px}
-.message{padding:10px;background:#fff4df;border-radius:8px;margin:8px 0}
-footer{text-align:center;padding:20px;color:#718096;font-size:12px}
-@media(min-width:700px){.cards{grid-template-columns:repeat(4,1fr)}main{padding:24px}}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tabs button{width:auto}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left}
+.wrap{overflow:auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+small{color:#64748b}
+@media(min-width:700px){main{padding:25px}}
 </style>
 </head>
 <body>
-<header><h2>🌐 IDNET2021</h2><small>Payment & Customer Management</small></header>
-
-<section id="setup" class="panel" style="max-width:430px;margin:35px auto">
+<header><h2>IDNET2021</h2><small>Payment & Customer Management</small></header>
+<main>
+<section id="setup" class="panel hidden">
 <h3>Buat Admin Pertama</h3>
-<p class="muted">Buat akun administrator untuk mengelola aplikasi.</p>
 <input id="setupkey" type="password" placeholder="SETUP KEY">
 <input id="newuser" placeholder="Username admin">
-<input id="newpass" type="password" placeholder="Password admin">
-<button style="width:100%" onclick="createAdmin()">Buat Admin</button>
-<p id="setupmsg" class="muted"></p>
+<input id="newpass" type="password" placeholder="Password minimal 8 karakter">
+<button onclick="createAdmin()">Buat Admin</button>
+<p id="setupmsg"></p>
 </section>
 
 <section id="login" class="panel hidden">
 <h3>Login Administrator</h3>
 <input id="username" placeholder="Username">
 <input id="password" type="password" placeholder="Password">
-<button style="width:100%" onclick="login()">Masuk</button>
-<p id="loginmsg" class="muted"></p>
+<button onclick="login()">Masuk</button>
+<p id="loginmsg"></p>
 </section>
 
-<main id="app" class="hidden">
-<div class="cards">
-<div class="card"><small>Pelanggan aktif</small><div class="number" id="totalcust">0</div></div>
-<div class="card"><small>Sudah bayar bulan ini</small><div class="number" id="paidcount">0</div></div>
-<div class="card"><small>Belum bayar bulan ini</small><div class="number" id="duecount">0</div></div>
-<div class="card"><small>Pemasukan bulan ini</small><div class="number" id="revenue">Rp0</div></div>
+<section id="app" class="hidden">
+<div class="grid">
+<div class="card">Pelanggan aktif<h2 id="totalcust">0</h2></div>
+<div class="card">Sudah bayar<h2 id="paidcount">0</h2></div>
+<div class="card">Belum bayar<h2 id="duecount">0</h2></div>
+<div class="card">Pemasukan<h2 id="revenue">Rp0</h2></div>
 </div>
 
 <div class="tabs">
-<button onclick="showPage('dashboard')">Dashboard</button>
-<button onclick="showPage('customers')">Pelanggan</button>
-<button onclick="showPage('packages')">Paket</button>
-<button onclick="showPage('payments')">Pembayaran</button>
-<button onclick="showPage('arrears')">Tunggakan</button>
-<button onclick="showPage('reports')">Laporan</button>
+<button onclick="page('dashboard')">Dashboard</button>
+<button onclick="page('customers')">Pelanggan</button>
+<button onclick="page('packages')">Paket</button>
+<button onclick="page('payments')">Pembayaran</button>
+<button onclick="page('arrears')">Tunggakan</button>
+<button onclick="page('reports')">Laporan</button>
 <button class="secondary" onclick="logout()">Keluar</button>
 </div>
 
 <section id="dashboard" class="panel">
-<h3>Dashboard</h3>
-<div id="dashdue"></div>
+<h3>Dashboard</h3><div id="dashdue"></div>
 </section>
 
 <section id="customers" class="panel hidden">
@@ -85,31 +75,25 @@ footer{text-align:center;padding:20px;color:#718096;font-size:12px}
 <form id="customerform">
 <input type="hidden" id="cid">
 <input id="cname" placeholder="Nama pelanggan" required>
-<div class="row">
 <input id="cphone" placeholder="Nomor WhatsApp">
 <input id="caddress" placeholder="Alamat">
-</div>
-<div class="row">
 <select id="cpackage"></select>
-<input id="cfee" type="number" min="0" placeholder="Biaya bulanan (Rp)" required>
-</div>
+<input id="cfee" type="number" placeholder="Biaya bulanan" required>
 <select id="cstatus"><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
-<button type="submit">Simpan pelanggan</button>
+<button>Simpan pelanggan</button>
 <button type="button" class="secondary" onclick="resetCustomer()">Batal</button>
 </form>
-<div class="tablewrap">
-<table><thead><tr><th>Nama</th><th>Telepon</th><th>Paket</th><th>Biaya</th><th>Status</th><th>Aksi</th></tr></thead>
-<tbody id="customerrows"></tbody></table>
-</div>
+<div class="wrap"><table><thead><tr><th>Nama</th><th>Paket</th><th>Biaya</th><th>Aksi</th></tr></thead>
+<tbody id="customerrows"></tbody></table></div>
 </section>
 
 <section id="packages" class="panel hidden">
 <h3>Paket Internet</h3>
 <form id="packageform">
 <input id="pname" placeholder="Nama paket" required>
-<input id="pfee" type="number" min="0" placeholder="Harga per bulan (Rp)" required>
-<input id="pdesc" placeholder="Keterangan paket">
-<button type="submit">Simpan paket</button>
+<input id="pfee" type="number" placeholder="Harga bulanan" required>
+<input id="pdesc" placeholder="Keterangan">
+<button>Simpan paket</button>
 </form>
 <div id="packagerows"></div>
 </section>
@@ -118,35 +102,31 @@ footer{text-align:center;padding:20px;color:#718096;font-size:12px}
 <h3>Catat Pembayaran</h3>
 <form id="paymentform">
 <select id="paycustomer" required></select>
-<div class="row">
-<input id="payamount" type="number" min="1" placeholder="Nominal pembayaran" required>
+<input id="payamount" type="number" placeholder="Nominal pembayaran" required>
 <input id="paydate" type="date" required>
-</div>
-<input id="paynote" placeholder="Catatan pembayaran (opsional)">
-<button type="submit">Simpan pembayaran</button>
+<input id="paynote" placeholder="Catatan">
+<button>Simpan pembayaran</button>
 </form>
-<h3>Riwayat Pembayaran</h3>
-<div class="tablewrap"><table>
-<thead><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th><th>Catatan</th></tr></thead>
-<tbody id="paymentrows"></tbody></table></div>
+<h3>Riwayat pembayaran</h3>
+<div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th></tr></thead><tbody id="paymentrows"></tbody></table></div>
 </section>
 
 <section id="arrears" class="panel hidden">
-<h3>Pelanggan Menunggak</h3>
+<h3>Tunggakan</h3>
 <input id="arrearmonth" type="month">
 <button onclick="loadArrears()">Tampilkan</button>
 <div id="arrearrows"></div>
 </section>
 
 <section id="reports" class="panel hidden">
-<h3>Laporan Pemasukan</h3>
+<h3>Laporan</h3>
 <input id="reportmonth" type="month">
-<button onclick="loadReport()">Tampilkan laporan</button>
+<button onclick="loadReport()">Tampilkan</button>
 <div id="reportdata"></div>
-<button class="secondary" onclick="window.print()">Cetak laporan</button>
+<button class="secondary" onclick="window.print()">Cetak</button>
+</section>
 </section>
 </main>
-<footer>IDNET2021 • Sistem Pembayaran Internet</footer>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -173,18 +153,13 @@ async function api(path,opt={}){
 async function initialize(){
  try{
   const s=await api('/status');
-  if(!s.admin_exists){
-   $('setup').classList.remove('hidden');
-  }else{
-   $('setup').classList.add('hidden');
-   $('login').classList.remove('hidden');
-   try{
-    await api('/me');
-    openApp();
-   }catch(e){}
+  $('setup').classList.toggle('hidden',s.admin_exists);
+  $('login').classList.toggle('hidden',!s.admin_exists);
+  if(s.admin_exists){
+   try{await api('/me');openApp()}catch(e){}
   }
  }catch(e){
-  $('setupmsg').textContent='Gagal menghubungi server: '+e.message;
+  $('setupmsg').textContent=e.message;
  }
 }
 
@@ -208,7 +183,6 @@ async function login(){
    username:$('username').value,
    password:$('password').value
   })});
-  $('loginmsg').textContent='';
   openApp();
  }catch(e){$('loginmsg').textContent=e.message}
 }
@@ -225,8 +199,8 @@ async function openApp(){
  await refresh();
 }
 
-function showPage(id){
- document.querySelectorAll('main section').forEach(x=>x.classList.add('hidden'));
+function page(id){
+ document.querySelectorAll('#app section').forEach(x=>x.classList.add('hidden'));
  $(id).classList.remove('hidden');
 }
 
@@ -251,14 +225,14 @@ function render(){
  $('cpackage').innerHTML='<option value="">Pilih paket</option>'+packages.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+'</option>').join('');
  $('paycustomer').innerHTML=active.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
 
- $('customerrows').innerHTML=customers.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.phone)+'</td><td>'+esc(c.package_name)+'</td><td>'+money(c.monthly_fee)+'</td><td>'+esc(c.status)+'</td><td><button class="secondary" onclick="editCustomer('+c.id+')">Edit</button><button class="danger" onclick="deleteCustomer('+c.id+')">Hapus</button></td></tr>').join('');
+ $('customerrows').innerHTML=customers.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.package_name)+'</td><td>'+money(c.monthly_fee)+'</td><td><button onclick="editCustomer('+c.id+')">Edit</button><button onclick="deleteCustomer('+c.id+')">Hapus</button></td></tr>').join('');
 
- $('packagerows').innerHTML=packages.map(p=>'<div style="padding:10px;border-bottom:1px solid #eee">'+esc(p.name)+' • '+money(p.monthly_fee)+' • '+esc(p.description)+' <button class="danger" onclick="deletePackage('+p.id+')">Hapus</button></div>').join('');
+ $('packagerows').innerHTML=packages.map(p=>'<div class="card">'+esc(p.name)+' • '+money(p.monthly_fee)+' <button onclick="deletePackage('+p.id+')">Hapus</button></div>').join('');
 
- $('paymentrows').innerHTML=payments.slice(0,100).map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name)+'</td><td>'+money(p.amount)+'</td><td>'+esc(p.notes)+'</td></tr>').join('');
+ $('paymentrows').innerHTML=payments.slice(0,100).map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name)+'</td><td>'+money(p.amount)+'</td></tr>').join('');
 
  const due=active.filter(c=>!paid.has(c.id));
- $('dashdue').innerHTML=due.length?due.map(c=>'<p>'+esc(c.name)+' — '+money(c.monthly_fee)+' <span class="muted">Belum bayar</span></p>').join(''):'Tidak ada tunggakan bulan ini.';
+ $('dashdue').innerHTML=due.length?due.map(c=>'<p>'+esc(c.name)+' — '+money(c.monthly_fee)+' Belum bayar</p>').join(''):'Tidak ada tunggakan bulan ini.';
 }
 
 function resetCustomer(){
@@ -276,7 +250,7 @@ function editCustomer(id){
  $('cpackage').value=c.package_name||'';
  $('cfee').value=c.monthly_fee||0;
  $('cstatus').value=c.status||'active';
- showPage('customers');
+ page('customers');
 }
 
 $('cpackage').addEventListener('change',()=>{
@@ -297,8 +271,7 @@ $('customerform').addEventListener('submit',async e=>{
  };
  try{
   await api('/customers',{method:b.id?'PUT':'POST',body:JSON.stringify(b)});
-  resetCustomer();
-  await refresh();
+  resetCustomer();await refresh();
  }catch(e){alert(e.message)}
 });
 
@@ -310,8 +283,7 @@ $('packageform').addEventListener('submit',async e=>{
    monthly_fee:Number($('pfee').value),
    description:$('pdesc').value
   })});
-  $('packageform').reset();
-  await refresh();
+  $('packageform').reset();await refresh();
  }catch(e){alert(e.message)}
 });
 
@@ -324,10 +296,8 @@ $('paymentform').addEventListener('submit',async e=>{
    payment_date:$('paydate').value,
    notes:$('paynote').value
   })});
-  $('payamount').value='';
-  $('paynote').value='';
-  await refresh();
-  alert('Pembayaran berhasil disimpan');
+  $('payamount').value='';$('paynote').value='';
+  await refresh();alert('Pembayaran berhasil');
  }catch(e){alert(e.message)}
 });
 
@@ -345,32 +315,25 @@ async function deletePackage(id){
 
 async function loadArrears(){
  try{
-  const m=$('arrearmonth').value||monthNow;
-  const d=await api('/arrears?month='+encodeURIComponent(m));
+  const d=await api('/arrears?month='+encodeURIComponent($('arrearmonth').value||monthNow));
   $('arrearrows').innerHTML=d.items.length?
-   '<div class="tablewrap"><table><tr><th>Nama</th><th>Paket</th><th>Tagihan</th></tr>'+
+   '<div class="wrap"><table><tr><th>Nama</th><th>Paket</th><th>Tagihan</th></tr>'+
    d.items.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.package_name)+'</td><td>'+money(c.monthly_fee)+'</td></tr>').join('')+
-   '</table></div>':'Tidak ada tunggakan.';
+   '</table></div>':'Tidak ada tunggakan';
  }catch(e){$('arrearrows').textContent=e.message}
 }
 
 async function loadReport(){
  try{
-  const m=$('reportmonth').value||monthNow;
-  const d=await api('/report?month='+encodeURIComponent(m));
-  $('reportdata').innerHTML='<h3>Total: '+money(d.total)+'</h3><p>'+d.count+' transaksi</p><div class="tablewrap"><table><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th></tr>'+
-   d.items.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name)+'</td><td>'+money(p.amount)+'</td></tr>').join('')+
-   '</table></div>';
+  const d=await api('/report?month='+encodeURIComponent($('reportmonth').value||monthNow));
+  $('reportdata').innerHTML='<h3>Total: '+money(d.total)+'</h3><p>'+d.count+' transaksi</p><div class="wrap"><table><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th></tr>'+
+   d.items.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name)+'</td><td>'+money(p.amount)+'</td></tr>').join('')+'</table></div>';
  }catch(e){$('reportdata').textContent=e.message}
 }
-
 initialize();
 </script>
 </body>
 </html>`;
-
-const enc = new TextEncoder();
-const dec = new TextDecoder();
 
 function json(data,status=200,headers={}){
  return new Response(JSON.stringify(data),{
@@ -384,28 +347,19 @@ function b64(bytes){
  for(const b of bytes)s+=String.fromCharCode(b);
  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
-
 function unb64(s){
  s=s.replace(/-/g,'+').replace(/_/g,'/');
- const bin=atob(s);
- return Uint8Array.from(bin,c=>c.charCodeAt(0));
+ return Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 }
 
 async function hmac(value,secret){
- const key=await crypto.subtle.importKey(
-  'raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']
- );
+ const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  return b64(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(value))));
 }
 
 async function passwordHash(password,salt){
- const key=await crypto.subtle.importKey(
-  'raw',enc.encode(password),'PBKDF2',false,['deriveBits']
- );
- const bits=await crypto.subtle.deriveBits(
-  {name:'PBKDF2',salt:unb64(salt),iterations:120000,hash:'SHA-256'},
-  key,256
- );
+ const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:unb64(salt),iterations:120000,hash:'SHA-256'},key,256);
  return b64(new Uint8Array(bits));
 }
 
@@ -427,10 +381,7 @@ function getCookie(req){
 }
 
 async function createToken(username,secret){
- const payload=b64(enc.encode(JSON.stringify({
-  username,
-  exp:Date.now()+7*24*60*60*1000
- })));
+ const payload=b64(enc.encode(JSON.stringify({username,exp:Date.now()+7*24*60*60*1000})));
  return payload+'.'+await hmac(payload,secret);
 }
 
@@ -449,37 +400,34 @@ async function checkToken(req,secret){
 async function apiHandler(req,env,url){
  const path=url.pathname.replace(/^\/api/,'');
  const method=req.method;
+ const db=env.IDNET_DB;
+
+ if(!db)return json({error:'Binding IDNET_DB tidak ditemukan.'},500);
 
  if(path==='/status'&&method==='GET'){
-  const row=await env.IDNET_DB.prepare('SELECT COUNT(*) AS total FROM admins').first();
+  const row=await db.prepare('SELECT COUNT(*) AS total FROM admins').first();
   return json({admin_exists:Number(row.total)>0});
  }
 
  if(path==='/setup'&&method==='POST'){
   const b=await req.json();
-  if(!env.SETUP_KEY||b.setup_key!==env.SETUP_KEY)
-   return json({error:'Setup key salah.'},403);
+  if(!env.SETUP_KEY)return json({error:'SETUP_KEY belum diatur di Worker Settings.'},500);
+  if(b.setup_key!==env.SETUP_KEY)return json({error:'SETUP KEY salah.'},403);
   if(!b.username||!b.password||b.password.length<8)
-   return json({error:'Username wajib diisi dan password minimal 8 karakter.'},400);
-  const row=await env.IDNET_DB.prepare('SELECT COUNT(*) AS total FROM admins').first();
-  if(Number(row.total)>0)
-   return json({error:'Admin sudah dibuat. Silakan login.'},409);
+   return json({error:'Username wajib dan password minimal 8 karakter.'},400);
+  const row=await db.prepare('SELECT COUNT(*) AS total FROM admins').first();
+  if(Number(row.total)>0)return json({error:'Admin sudah dibuat. Silakan login.'},409);
   const hashed=await makePassword(b.password);
-  await env.IDNET_DB.prepare(
-   'INSERT INTO admins(username,password_hash) VALUES(?,?)'
-  ).bind(b.username,hashed).run();
+  await db.prepare('INSERT INTO admins(username,password_hash) VALUES(?,?)').bind(b.username,hashed).run();
   return json({ok:true});
  }
 
  if(path==='/login'&&method==='POST'){
   const b=await req.json();
-  const admin=await env.IDNET_DB.prepare(
-   'SELECT id,username,password_hash FROM admins WHERE username=?'
-  ).bind(b.username||'').first();
+  const admin=await db.prepare('SELECT id,username,password_hash FROM admins WHERE username=?').bind(b.username||'').first();
   if(!admin||!(await verifyPassword(b.password||'',admin.password_hash)))
    return json({error:'Username atau password salah.'},401);
-  if(!env.AUTH_SECRET)
-   return json({error:'AUTH_SECRET belum diatur.'},500);
+  if(!env.AUTH_SECRET)return json({error:'AUTH_SECRET belum diatur.'},500);
   const token=await createToken(admin.username,env.AUTH_SECRET);
   return json({ok:true},200,{
    'set-cookie':'idnet_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'
@@ -493,14 +441,11 @@ async function apiHandler(req,env,url){
  }
 
  if(path==='/me'&&method==='GET'){
-  const ok=await checkToken(req,env.AUTH_SECRET);
-  return ok?json({ok:true}):json({error:'Login diperlukan.'},401);
+  return await checkToken(req,env.AUTH_SECRET)?json({ok:true}):json({error:'Login diperlukan.'},401);
  }
 
  if(!await checkToken(req,env.AUTH_SECRET))
-  return json({error:'Silakan login terlebih dahulu.'},401);
-
- const db=env.IDNET_DB;
+  return json({error:'Silakan login kembali.'},401);
 
  if(path==='/data'&&method==='GET'){
   const [c,p,pay]=await Promise.all([
@@ -508,31 +453,16 @@ async function apiHandler(req,env,url){
    db.prepare('SELECT * FROM packages ORDER BY monthly_fee').all(),
    db.prepare('SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id ORDER BY payments.id DESC LIMIT 200').all()
   ]);
-  return json({
-   customers:c.results,
-   packages:p.results,
-   payments:pay.results
-  });
+  return json({customers:c.results,packages:p.results,payments:pay.results});
  }
 
  if(path==='/customers'&&(method==='POST'||method==='PUT')){
   const b=await req.json();
-  if(!b.name||!String(b.name).trim())
-   return json({error:'Nama pelanggan wajib diisi.'},400);
+  if(!b.name)return json({error:'Nama pelanggan wajib diisi.'},400);
   if(method==='PUT'){
-   await db.prepare(
-    'UPDATE customers SET name=?,phone=?,address=?,package_name=?,monthly_fee=?,status=? WHERE id=?'
-   ).bind(
-    b.name,b.phone||'',b.address||'',b.package_name||'',
-    Number(b.monthly_fee||0),b.status||'active',Number(b.id)
-   ).run();
+   await db.prepare('UPDATE customers SET name=?,phone=?,address=?,package_name=?,monthly_fee=?,status=? WHERE id=?').bind(b.name,b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active',Number(b.id)).run();
   }else{
-   await db.prepare(
-    'INSERT INTO customers(name,phone,address,package_name,monthly_fee,status) VALUES(?,?,?,?,?,?)'
-   ).bind(
-    b.name,b.phone||'',b.address||'',b.package_name||'',
-    Number(b.monthly_fee||0),b.status||'active'
-   ).run();
+   await db.prepare('INSERT INTO customers(name,phone,address,package_name,monthly_fee,status) VALUES(?,?,?,?,?,?)').bind(b.name,b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active').run();
   }
   return json({ok:true});
  }
@@ -546,10 +476,8 @@ async function apiHandler(req,env,url){
 
  if(path==='/packages'&&method==='POST'){
   const b=await req.json();
-  if(!b.name)return json({error:'Nama paket wajib diisi.'},400);
-  await db.prepare(
-   'INSERT INTO packages(name,monthly_fee,description) VALUES(?,?,?)'
-  ).bind(b.name,Number(b.monthly_fee||0),b.description||'').run();
+  if(!b.name)return json({error:'Nama paket wajib.'},400);
+  await db.prepare('INSERT INTO packages(name,monthly_fee,description) VALUES(?,?,?)').bind(b.name,Number(b.monthly_fee||0),b.description||'').run();
   return json({ok:true});
  }
 
@@ -562,29 +490,20 @@ async function apiHandler(req,env,url){
 
  if(path==='/payments'&&method==='POST'){
   const b=await req.json();
-  if(!b.customer_id||!b.payment_date||Number(b.amount)<=0)
-   return json({error:'Data pembayaran belum lengkap.'},400);
-  await db.prepare(
-   'INSERT INTO payments(customer_id,amount,payment_date,notes) VALUES(?,?,?,?)'
-  ).bind(
-   Number(b.customer_id),Number(b.amount),b.payment_date,b.notes||''
-  ).run();
+  if(!b.customer_id||!b.payment_date||Number(b.amount)<=0)return json({error:'Data pembayaran belum lengkap.'},400);
+  await db.prepare('INSERT INTO payments(customer_id,amount,payment_date,notes) VALUES(?,?,?,?)').bind(Number(b.customer_id),Number(b.amount),b.payment_date,b.notes||'').run();
   return json({ok:true});
  }
 
  if(path==='/arrears'&&method==='GET'){
   const month=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
-  const d=await db.prepare(
-   "SELECT customers.* FROM customers WHERE status='active' AND NOT EXISTS (SELECT 1 FROM payments WHERE payments.customer_id=customers.id AND substr(payments.payment_date,1,7)=?) ORDER BY name"
-  ).bind(month).all();
+  const d=await db.prepare("SELECT customers.* FROM customers WHERE status='active' AND NOT EXISTS (SELECT 1 FROM payments WHERE payments.customer_id=customers.id AND substr(payments.payment_date,1,7)=?) ORDER BY name").bind(month).all();
   return json({items:d.results});
  }
 
  if(path==='/report'&&method==='GET'){
   const month=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
-  const d=await db.prepare(
-   "SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id WHERE substr(payments.payment_date,1,7)=? ORDER BY payments.payment_date DESC"
-  ).bind(month).all();
+  const d=await db.prepare("SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id WHERE substr(payments.payment_date,1,7)=? ORDER BY payments.payment_date DESC").bind(month).all();
   const total=d.results.reduce((sum,p)=>sum+Number(p.amount),0);
   return json({items:d.results,total,count:d.results.length});
  }
@@ -595,16 +514,14 @@ async function apiHandler(req,env,url){
 export default {
  async fetch(req,env){
   const url=new URL(req.url);
-
   if(url.pathname.startsWith('/api/')){
    try{
     return await apiHandler(req,env,url);
    }catch(e){
-    console.error('IDNET2021 API error:',e);
-    return json({error:'Terjadi kesalahan server. Periksa konfigurasi Worker.'},500);
+    console.error('IDNET2021 error:',e);
+    return json({error:String(e.message||e)},500);
    }
   }
-
   return new Response(html,{
    headers:{
     'content-type':'text/html;charset=utf-8',
