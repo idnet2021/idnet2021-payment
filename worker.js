@@ -1,4 +1,3 @@
-
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -10,22 +9,26 @@ const html = `<!DOCTYPE html>
 <title>IDNET2021 Payment</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f1f5f9;color:#17243b;font-family:Arial}
+body{margin:0;background:#f1f5f9;color:#17243b;font-family:Arial,sans-serif}
 header{background:#0d172a;color:white;padding:20px}
 main{max-width:950px;margin:auto;padding:15px}
-.panel,.card{background:white;padding:16px;border-radius:12px;margin:12px 0}
-input,select,button{width:100%;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #ddd;font-size:15px}
-button{background:#0d9488;color:white;border:0;font-weight:bold}
+.panel,.card{background:white;padding:16px;border-radius:12px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+input,select,button{width:100%;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #cbd5e1;font-size:15px;background:white}
+button{background:#0d9488;color:white;border:0;font-weight:bold;cursor:pointer}
+button.small{width:auto;padding:7px 12px;font-size:13px;margin:2px 4px 2px 0}
 .secondary{background:#475569}
+.danger{background:#dc2626}
 .hidden{display:none!important}
-.tabs{display:flex;flex-wrap:wrap;gap:4px}
-.tabs button{width:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button{width:auto;padding:10px 14px;font-size:14px}
 table{width:100%;border-collapse:collapse}
-td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left}
+td,th{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
 .wrap{overflow:auto}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card h2{margin:6px 0 0}
 small{color:#64748b}
 @media(min-width:700px){main{padding:25px}}
+@media print{.tabs,header button,form,.no-print{display:none!important}body{background:white}.panel,.card{box-shadow:none;border:1px solid #ddd}}
 </style>
 </head>
 <body>
@@ -50,10 +53,10 @@ small{color:#64748b}
 
 <section id="app" class="hidden">
 <div class="grid">
-<div class="card">Pelanggan aktif<h2 id="totalcust">0</h2></div>
-<div class="card">Sudah bayar<h2 id="paidcount">0</h2></div>
-<div class="card">Belum bayar<h2 id="duecount">0</h2></div>
-<div class="card">Pemasukan<h2 id="revenue">Rp0</h2></div>
+<div class="card"><small>Pelanggan aktif</small><h2 id="totalcust">0</h2></div>
+<div class="card"><small>Sudah bayar (bulan ini)</small><h2 id="paidcount">0</h2></div>
+<div class="card"><small>Belum bayar (bulan ini)</small><h2 id="duecount">0</h2></div>
+<div class="card"><small>Pemasukan (bulan ini)</small><h2 id="revenue">Rp0</h2></div>
 </div>
 
 <div class="tabs">
@@ -67,7 +70,8 @@ small{color:#64748b}
 </div>
 
 <section id="dashboard" class="panel">
-<h3>Dashboard</h3><div id="dashdue"></div>
+<h3>Dashboard Tunggakan Bulan Ini</h3>
+<div id="dashdue"></div>
 </section>
 
 <section id="customers" class="panel hidden">
@@ -80,20 +84,24 @@ small{color:#64748b}
 <select id="cpackage"></select>
 <input id="cfee" type="number" placeholder="Biaya bulanan" required>
 <select id="cstatus"><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
-<button>Simpan pelanggan</button>
+<button id="csavebtn">Simpan pelanggan</button>
 <button type="button" class="secondary" onclick="resetCustomer()">Batal</button>
 </form>
-<div class="wrap"><table><thead><tr><th>Nama</th><th>Paket</th><th>Biaya</th><th>Aksi</th></tr></thead>
+<input id="csearch" placeholder="Cari nama, paket, atau alamat..." oninput="renderCustomers()">
+<div class="wrap"><table><thead><tr><th>Nama</th><th>Paket</th><th>Biaya</th><th>Status</th><th>Aksi</th></tr></thead>
 <tbody id="customerrows"></tbody></table></div>
 </section>
 
 <section id="packages" class="panel hidden">
 <h3>Paket Internet</h3>
 <form id="packageform">
+<input type="hidden" id="pid">
 <input id="pname" placeholder="Nama paket" required>
+<input id="pspeed" placeholder="Kecepatan (misal: 10 Mbps)">
 <input id="pfee" type="number" placeholder="Harga bulanan" required>
 <input id="pdesc" placeholder="Keterangan">
-<button>Simpan paket</button>
+<button id="psavebtn">Simpan paket</button>
+<button type="button" class="secondary" onclick="resetPackage()">Batal</button>
 </form>
 <div id="packagerows"></div>
 </section>
@@ -108,7 +116,7 @@ small{color:#64748b}
 <button>Simpan pembayaran</button>
 </form>
 <h3>Riwayat pembayaran</h3>
-<div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th></tr></thead><tbody id="paymentrows"></tbody></table></div>
+<div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody id="paymentrows"></tbody></table></div>
 </section>
 
 <section id="arrears" class="panel hidden">
@@ -123,7 +131,7 @@ small{color:#64748b}
 <input id="reportmonth" type="month">
 <button onclick="loadReport()">Tampilkan</button>
 <div id="reportdata"></div>
-<button class="secondary" onclick="window.print()">Cetak</button>
+<button class="secondary no-print" onclick="window.print()">Cetak</button>
 </section>
 </section>
 </main>
@@ -206,12 +214,23 @@ function page(id){
 
 async function refresh(){
  const d=await api('/data');
- customers=d.customers;
- packages=d.packages;
- payments=d.payments;
+ customers=d.customers||[];
+ packages=d.packages||[];
+ payments=d.payments||[];
  render();
  await loadArrears();
  await loadReport();
+}
+
+function renderCustomers(){
+ const q=($('csearch')?.value||'').trim().toLowerCase();
+ const list=customers.filter(c=>{
+  if(!q)return true;
+  return String(c.name||'').toLowerCase().includes(q)
+   ||String(c.package_name||'').toLowerCase().includes(q)
+   ||String(c.address||'').toLowerCase().includes(q);
+ });
+ $('customerrows').innerHTML=list.map(c=>'<tr><td>'+esc(c.name)+'<br><small>'+esc(c.phone||'-')+' • '+esc(c.address||'-')+'</small></td><td>'+esc(c.package_name||'-')+'</td><td>'+money(c.monthly_fee)+'</td><td>'+(c.status==='active'?'Aktif':'Nonaktif')+'</td><td><button class="small" onclick="editCustomer('+c.id+')">Edit</button><button class="small danger" onclick="deleteCustomer('+c.id+')">Hapus</button></td></tr>').join('');
 }
 
 function render(){
@@ -222,26 +241,30 @@ function render(){
  $('duecount').textContent=active.filter(c=>!paid.has(c.id)).length;
  $('revenue').textContent=money(payments.filter(p=>p.payment_date?.slice(0,7)===monthNow).reduce((a,p)=>a+Number(p.amount),0));
 
- $('cpackage').innerHTML='<option value="">Pilih paket</option>'+packages.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+'</option>').join('');
- $('paycustomer').innerHTML=active.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+ const curPkg=$('cpackage').value;
+ $('cpackage').innerHTML='<option value="">Pilih paket</option>'+packages.map(p=>'<option value="'+esc(p.name)+'" data-fee="'+Number(p.monthly_fee||0)+'">'+esc(p.name)+(p.speed?' ('+esc(p.speed)+')':'')+'</option>').join('');
+ if(curPkg)$('cpackage').value=curPkg;
 
- $('customerrows').innerHTML=customers.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.package_name)+'</td><td>'+money(c.monthly_fee)+'</td><td><button onclick="editCustomer('+c.id+')">Edit</button><button onclick="deleteCustomer('+c.id+')">Hapus</button></td></tr>').join('');
+ $('paycustomer').innerHTML='<option value="">Pilih pelanggan aktif</option>'+active.map(c=>'<option value="'+c.id+'" data-fee="'+Number(c.monthly_fee||0)+'">'+esc(c.name)+' ('+money(c.monthly_fee)+')</option>').join('');
 
- $('packagerows').innerHTML=packages.map(p=>'<div class="card">'+esc(p.name)+' • '+money(p.monthly_fee)+' <button onclick="deletePackage('+p.id+')">Hapus</button></div>').join('');
+ renderCustomers();
 
- $('paymentrows').innerHTML=payments.slice(0,100).map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name)+'</td><td>'+money(p.amount)+'</td></tr>').join('');
+ $('packagerows').innerHTML=packages.map(p=>'<div class="card"><b>'+esc(p.name)+'</b>'+(p.speed?' • <small>'+esc(p.speed)+'</small>':'')+' • '+money(p.monthly_fee)+(p.description?'<br><small>'+esc(p.description)+'</small>':'')+'<br><button class="small" onclick="editPackage('+p.id+')">Edit</button><button class="small danger" onclick="deletePackage('+p.id+')">Hapus</button></div>').join('');
+
+ $('paymentrows').innerHTML=payments.slice(0,100).map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+(p.notes?'<br><small>'+esc(p.notes)+'</small>':'')+'</td><td>'+money(p.amount)+'</td><td><button class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td></tr>').join('');
 
  const due=active.filter(c=>!paid.has(c.id));
- $('dashdue').innerHTML=due.length?due.map(c=>'<p>'+esc(c.name)+' — '+money(c.monthly_fee)+' Belum bayar</p>').join(''):'Tidak ada tunggakan bulan ini.';
+ $('dashdue').innerHTML=due.length?due.map(c=>'<p>'+esc(c.name)+' — '+money(c.monthly_fee)+' <small>(Belum bayar)</small></p>').join(''):'Tidak ada tunggakan bulan ini.';
 }
 
 function resetCustomer(){
  $('customerform').reset();
  $('cid').value='';
+ $('csavebtn').textContent='Simpan pelanggan';
 }
 
 function editCustomer(id){
- const c=customers.find(x=>x.id===id);
+ const c=customers.find(x=>Number(x.id)===Number(id));
  if(!c)return;
  $('cid').value=c.id;
  $('cname').value=c.name;
@@ -250,12 +273,36 @@ function editCustomer(id){
  $('cpackage').value=c.package_name||'';
  $('cfee').value=c.monthly_fee||0;
  $('cstatus').value=c.status||'active';
+ $('csavebtn').textContent='Update pelanggan';
  page('customers');
+}
+
+function resetPackage(){
+ $('packageform').reset();
+ $('pid').value='';
+ $('psavebtn').textContent='Simpan paket';
+}
+
+function editPackage(id){
+ const p=packages.find(x=>Number(x.id)===Number(id));
+ if(!p)return;
+ $('pid').value=p.id;
+ $('pname').value=p.name;
+ $('pspeed').value=p.speed||'';
+ $('pfee').value=p.monthly_fee||0;
+ $('pdesc').value=p.description||'';
+ $('psavebtn').textContent='Update paket';
+ page('packages');
 }
 
 $('cpackage').addEventListener('change',()=>{
  const p=packages.find(x=>x.name===$('cpackage').value);
  if(p)$('cfee').value=p.monthly_fee;
+});
+
+$('paycustomer').addEventListener('change',()=>{
+ const c=customers.find(x=>Number(x.id)===Number($('paycustomer').value));
+ if(c&&Number(c.monthly_fee)>0)$('payamount').value=c.monthly_fee;
 });
 
 $('customerform').addEventListener('submit',async e=>{
@@ -277,13 +324,17 @@ $('customerform').addEventListener('submit',async e=>{
 
 $('packageform').addEventListener('submit',async e=>{
  e.preventDefault();
+ const id=$('pid').value;
+ const b={
+  id,
+  name:$('pname').value,
+  speed:$('pspeed').value,
+  monthly_fee:Number($('pfee').value),
+  description:$('pdesc').value
+ };
  try{
-  await api('/packages',{method:'POST',body:JSON.stringify({
-   name:$('pname').value,
-   monthly_fee:Number($('pfee').value),
-   description:$('pdesc').value
-  })});
-  $('packageform').reset();await refresh();
+  await api('/packages',{method:id?'PUT':'POST',body:JSON.stringify(b)});
+  resetPackage();await refresh();
  }catch(e){alert(e.message)}
 });
 
@@ -291,6 +342,183 @@ $('paymentform').addEventListener('submit',async e=>{
  e.preventDefault();
  try{
   await api('/payments',{method:'POST',body:JSON.stringify({
+   customer_id:Number($('paycustomer').value),
+   amount:Number($('payamount').value),
+   payment_date:$('paydate').value,
+   notes:$('paynote').value
+  })});
+  $('payamount').value='';$('paynote').value='';
+  await refresh();alert('Pembayaran berhasil');
+ }catch(e){alert(e.message)}
+});
+
+async function deleteCustomer(id){
+ if(!confirm('Hapus pelanggan ini?'))return;
+ try{await api('/customers?id='+id,{method:'DELETE'});await refresh()}
+ catch(e){alert(e.message)}
+}
+
+async function deletePackage(id){
+ if(!confirm('Hapus paket ini?'))return;
+ try{await api('/packages?id='+id,{method:'DELETE'});await refresh()}
+ catch(e){alert(e.message)}
+}
+
+async function deletePayment(id){
+ if(!confirm('Hapus data pembayaran ini?'))return;
+ try{await api('/payments?id='+id,{method:'DELETE'});await refresh()}
+ catch(e){alert(e.message)}
+}
+
+async function loadArrears(){
+ try{
+  const d=await api('/arrears?month='+encodeURIComponent($('arrearmonth').value||monthNow));
+  $('arrearrows').innerHTML=d.items.length?
+   '<div class="wrap"><table><tr><th>Nama</th><th>Paket</th><th>Tagihan</th></tr>'+
+   d.items.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.package_name||'-')+'</td><td>'+money(c.monthly_fee)+'</td></tr>').join('')+
+   '</table></div>':'Tidak ada tunggakan';
+ }catch(e){$('arrearrows').textContent=e.message}
+}
+
+async function loadReport(){
+ try{
+  const d=await api('/report?month='+encodeURIComponent($('reportmonth').value||monthNow));
+  $('reportdata').innerHTML='<h3>Total: '+money(d.total)+'</h3><p>'+d.count+' transaksi</p><div class="wrap"><table><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th></tr>'+
+   d.items.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+'</td><td>'+money(p.amount)+'</td></tr>').join('')+'</table></div>';
+ }catch(e){$('reportdata').textContent=e.message}
+}
+initialize();
+</script>
+</body>
+</html>`;
+
+function json(data,status=200,headers={}){
+ return new Response(JSON.stringify(data),{
+  status,
+  headers:{'content-type':'application/json;charset=utf-8',...headers}
+ });
+}
+
+function b64(bytes){
+ let s='';
+ for(const b of bytes)s+=String.fromCharCode(b);
+ return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function unb64(s){
+ s=s.replace(/-/g,'+').replace(/_/g,'/');
+ return Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+}
+
+async function hmac(value,secret){
+ const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return b64(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(value))));
+}
+
+async function passwordHash(password,salt){
+ const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:unb64(salt),iterations:120000,hash:'SHA-256'},key,256);
+ return b64(new Uint8Array(bits));
+}
+
+async function makePassword(password){
+ const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
+ return salt+'.'+await passwordHash(password,salt);
+}
+
+async function verifyPassword(password,stored){
+ const parts=String(stored||'').split('.');
+ if(parts.length!==2)return false;
+ return (await passwordHash(password,parts[0]))===parts[1];
+}
+
+function getCookie(req){
+ const all=req.headers.get('Cookie')||'';
+ const item=all.split(';').map(x=>x.trim()).find(x=>x.startsWith('idnet_session='));
+ return item?item.slice('idnet_session='.length):'';
+}
+
+async function createToken(username,secret){
+ const payload=b64(enc.encode(JSON.stringify({username,exp:Date.now()+7*24*60*60*1000})));
+ return payload+'.'+await hmac(payload,secret);
+}
+
+async function checkToken(req,secret){
+ try{
+  const token=getCookie(req);
+  if(!token||!secret)return false;
+  const parts=token.split('.');
+  if(parts.length!==2)return false;
+  if(await hmac(parts[0],secret)!==parts[1])return false;
+  const data=JSON.parse(dec.decode(unb64(parts[0])));
+  return !!data.username&&data.exp>Date.now();
+ }catch(e){return false}
+}
+
+async function ensureSchema(db){
+ await db.batch([
+  db.prepare('CREATE TABLE IF NOT EXISTS admins (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL)'),
+  db.prepare("CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT, address TEXT, package_name TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active')"),
+  db.prepare('CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, speed TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, description TEXT)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL, amount INTEGER NOT NULL, payment_date TEXT NOT NULL, notes TEXT)')
+ ]);
+ const pkgCols=(await db.prepare('PRAGMA table_info(packages)').all()).results||[];
+ if(!pkgCols.some(c=>c.name==='speed')){
+  await db.prepare('ALTER TABLE packages ADD COLUMN speed TEXT').run();
+ }
+}
+
+async function apiHandler(req,env,url){
+ const path=url.pathname.replace(/^\/api/,'');
+ const method=req.method;
+ const db=env.IDNET_DB;
+
+ if(!db)return json({error:'Binding IDNET_DB tidak ditemukan.'},500);
+ await ensureSchema(db);
+
+ if(path==='/status'&&method==='GET'){
+  const row=await db.prepare('SELECT COUNT(*) AS total FROM admins').first();
+  return json({admin_exists:Number(row.total)>0});
+ }
+
+ if(path==='/setup'&&method==='POST'){
+  const b=await req.json();
+  if(!env.SETUP_KEY)return json({error:'SETUP_KEY belum diatur di Worker Settings.'},500);
+  if(b.setup_key!==env.SETUP_KEY)return json({error:'SETUP KEY salah.'},403);
+  if(!b.username||!b.password||b.password.length<8)
+   return json({error:'Username wajib dan password minimal 8 karakter.'},400);
+  const row=await db.prepare('SELECT COUNT(*) AS total FROM admins').first();
+  if(Number(row.total)>0)return json({error:'Admin sudah dibuat. Silakan login.'},409);
+  const hashed=await makePassword(b.password);
+  await db.prepare('INSERT INTO admins(username,password_hash) VALUES(?,?)').bind(b.username.trim(),hashed).run();
+  return json({ok:true});
+ }
+
+ if(path==='/login'&&method==='POST'){
+  const b=await req.json();
+  const admin=await db.prepare('SELECT id,username,password_hash FROM admins WHERE username=?').bind(String(b.username||'').trim()).first();
+  if(!admin||!(await verifyPassword(b.password||'',admin.password_hash)))
+   return json({error:'Username atau password salah.'},401);
+  if(!env.AUTH_SECRET)return json({error:'AUTH_SECRET belum diatur.'},500);
+  const token=await createToken(admin.username,env.AUTH_SECRET);
+  return json({ok:true},200,{
+   'set-cookie':'idnet_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'
+  });
+ }
+
+ if(path==='/logout'&&method==='POST'){
+  return json({ok:true},200,{
+   'set-cookie':'idnet_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'
+  });
+ }
+
+ if(path==='/me'&&method==='GET'){
+  return await checkToken(req,env.AUTH_SECRET)?json({ok:true}):json({error:'Login diperlukan.'},401);
+ }
+
+ if(!await checkToken(req,env.AUTH_SECRET))
+  return json({error:'Silakan login kembali.'},401);
+
+ if(path==='/data'&&methodON.stringify({
    customer_id:Number($('paycustomer').value),
    amount:Number($('payamount').value),
    payment_date:$('paydate').value,
