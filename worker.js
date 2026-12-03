@@ -416,7 +416,7 @@ async function hmac(value,secret){
 
 async function passwordHash(password,salt){
  const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
- const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:unb64(salt),iterations:120000,hash:'SHA-256'},key,256);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:unb64(salt),iterations:100000,hash:'SHA-256'},key,256);
  return b64(new Uint8Array(bits));
 }
 
@@ -466,7 +466,7 @@ async function ensureSchema(db){
   await db.prepare('ALTER TABLE packages ADD COLUMN speed TEXT').run();
  }
 }
-
+// === LANJUT BAGIAN 2 DI BAWAH INI ===
 async function apiHandler(req,env,url){
  const path=url.pathname.replace(/^\/api/,'');
  const method=req.method;
@@ -518,163 +518,6 @@ async function apiHandler(req,env,url){
  if(!await checkToken(req,env.AUTH_SECRET))
   return json({error:'Silakan login kembali.'},401);
 
- if(path==='/data'&&methodON.stringify({
-   customer_id:Number($('paycustomer').value),
-   amount:Number($('payamount').value),
-   payment_date:$('paydate').value,
-   notes:$('paynote').value
-  })});
-  $('payamount').value='';$('paynote').value='';
-  await refresh();alert('Pembayaran berhasil');
- }catch(e){alert(e.message)}
-});
-
-async function deleteCustomer(id){
- if(!confirm('Hapus pelanggan ini?'))return;
- try{await api('/customers?id='+id,{method:'DELETE'});await refresh()}
- catch(e){alert(e.message)}
-}
-
-async function deletePackage(id){
- if(!confirm('Hapus paket ini?'))return;
- try{await api('/packages?id='+id,{method:'DELETE'});await refresh()}
- catch(e){alert(e.message)}
-}
-
-async function loadArrears(){
- try{
-  const d=await api('/arrears?month='+encodeURIComponent($('arrearmonth').value||monthNow));
-  $('arrearrows').innerHTML=d.items.length?
-   '<div class="wrap"><table><tr><th>Nama</th><th>Paket</th><th>Tagihan</th></tr>'+
-   d.items.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.package_name)+'</td><td>'+money(c.monthly_fee)+'</td></tr>').join('')+
-   '</table></div>':'Tidak ada tunggakan';
- }catch(e){$('arrearrows').textContent=e.message}
-}
-
-async function loadReport(){
- try{
-  const d=await api('/report?month='+encodeURIComponent($('reportmonth').value||monthNow));
-  $('reportdata').innerHTML='<h3>Total: '+money(d.total)+'</h3><p>'+d.count+' transaksi</p><div class="wrap"><table><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th></tr>'+
-   d.items.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name)+'</td><td>'+money(p.amount)+'</td></tr>').join('')+'</table></div>';
- }catch(e){$('reportdata').textContent=e.message}
-}
-initialize();
-</script>
-</body>
-</html>`;
-
-function json(data,status=200,headers={}){
- return new Response(JSON.stringify(data),{
-  status,
-  headers:{'content-type':'application/json;charset=utf-8',...headers}
- });
-}
-
-function b64(bytes){
- let s='';
- for(const b of bytes)s+=String.fromCharCode(b);
- return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-}
-function unb64(s){
- s=s.replace(/-/g,'+').replace(/_/g,'/');
- return Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-}
-
-async function hmac(value,secret){
- const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- return b64(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(value))));
-}
-
-async function passwordHash(password,salt){
- const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
- const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:unb64(salt),iterations:120000,hash:'SHA-256'},key,256);
- return b64(new Uint8Array(bits));
-}
-
-async function makePassword(password){
- const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
- return salt+'.'+await passwordHash(password,salt);
-}
-
-async function verifyPassword(password,stored){
- const parts=stored.split('.');
- if(parts.length!==2)return false;
- return (await passwordHash(password,parts[0]))===parts[1];
-}
-
-function getCookie(req){
- const all=req.headers.get('Cookie')||'';
- const item=all.split(';').map(x=>x.trim()).find(x=>x.startsWith('idnet_session='));
- return item?item.slice('idnet_session='.length):'';
-}
-
-async function createToken(username,secret){
- const payload=b64(enc.encode(JSON.stringify({username,exp:Date.now()+7*24*60*60*1000})));
- return payload+'.'+await hmac(payload,secret);
-}
-
-async function checkToken(req,secret){
- try{
-  const token=getCookie(req);
-  if(!token||!secret)return false;
-  const parts=token.split('.');
-  if(parts.length!==2)return false;
-  if(await hmac(parts[0],secret)!==parts[1])return false;
-  const data=JSON.parse(dec.decode(unb64(parts[0])));
-  return !!data.username&&data.exp>Date.now();
- }catch(e){return false}
-}
-
-async function apiHandler(req,env,url){
- const path=url.pathname.replace(/^\/api/,'');
- const method=req.method;
- const db=env.IDNET_DB;
-
- if(!db)return json({error:'Binding IDNET_DB tidak ditemukan.'},500);
-
- if(path==='/status'&&method==='GET'){
-  const row=await db.prepare('SELECT COUNT(*) AS total FROM admins').first();
-  return json({admin_exists:Number(row.total)>0});
- }
-
- if(path==='/setup'&&method==='POST'){
-  const b=await req.json();
-  if(!env.SETUP_KEY)return json({error:'SETUP_KEY belum diatur di Worker Settings.'},500);
-  if(b.setup_key!==env.SETUP_KEY)return json({error:'SETUP KEY salah.'},403);
-  if(!b.username||!b.password||b.password.length<8)
-   return json({error:'Username wajib dan password minimal 8 karakter.'},400);
-  const row=await db.prepare('SELECT COUNT(*) AS total FROM admins').first();
-  if(Number(row.total)>0)return json({error:'Admin sudah dibuat. Silakan login.'},409);
-  const hashed=await makePassword(b.password);
-  await db.prepare('INSERT INTO admins(username,password_hash) VALUES(?,?)').bind(b.username,hashed).run();
-  return json({ok:true});
- }
-
- if(path==='/login'&&method==='POST'){
-  const b=await req.json();
-  const admin=await db.prepare('SELECT id,username,password_hash FROM admins WHERE username=?').bind(b.username||'').first();
-  if(!admin||!(await verifyPassword(b.password||'',admin.password_hash)))
-   return json({error:'Username atau password salah.'},401);
-  if(!env.AUTH_SECRET)return json({error:'AUTH_SECRET belum diatur.'},500);
-  const token=await createToken(admin.username,env.AUTH_SECRET);
-  return json({ok:true},200,{
-   'set-cookie':'idnet_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'
-  });
- }
-
- if(path==='/logout'&&method==='POST'){
-  return json({ok:true},200,{
-   'set-cookie':'idnet_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'
-  });
- }
-
- if(path==='/me'&&method==='GET'){
-  return await checkToken(req,env.AUTH_SECRET)?json({ok:true}):json({error:'Login diperlukan.'},401);
- }
-
- if(!await checkToken(req,env.AUTH_SECRET))
-  return json({error:'Silakan login kembali.'},401);
-
  if(path==='/data'&&method==='GET'){
   const [c,p,pay]=await Promise.all([
    db.prepare('SELECT * FROM customers ORDER BY name').all(),
@@ -686,11 +529,13 @@ async function apiHandler(req,env,url){
 
  if(path==='/customers'&&(method==='POST'||method==='PUT')){
   const b=await req.json();
-  if(!b.name)return json({error:'Nama pelanggan wajib diisi.'},400);
+  if(!String(b.name||'').trim())return json({error:'Nama pelanggan wajib diisi.'},400);
   if(method==='PUT'){
-   await db.prepare('UPDATE customers SET name=?,phone=?,address=?,package_name=?,monthly_fee=?,status=? WHERE id=?').bind(b.name,b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active',Number(b.id)).run();
+   const id=Number(b.id);
+   if(!id)return json({error:'ID pelanggan tidak valid.'},400);
+   await db.prepare('UPDATE customers SET name=?,phone=?,address=?,package_name=?,monthly_fee=?,status=? WHERE id=?').bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active',id).run();
   }else{
-   await db.prepare('INSERT INTO customers(name,phone,address,package_name,monthly_fee,status) VALUES(?,?,?,?,?,?)').bind(b.name,b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active').run();
+   await db.prepare('INSERT INTO customers(name,phone,address,package_name,monthly_fee,status) VALUES(?,?,?,?,?,?)').bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active').run();
   }
   return json({ok:true});
  }
@@ -698,20 +543,33 @@ async function apiHandler(req,env,url){
  if(path==='/customers'&&method==='DELETE'){
   const id=Number(url.searchParams.get('id'));
   if(!id)return json({error:'ID pelanggan tidak valid.'},400);
+  const used=await db.prepare('SELECT COUNT(*) AS total FROM payments WHERE customer_id=?').bind(id).first();
+  if(Number(used.total)>0)return json({error:'Pelanggan memiliki riwayat pembayaran. Ubah status menjadi Nonaktif saja.'},409);
   await db.prepare('DELETE FROM customers WHERE id=?').bind(id).run();
   return json({ok:true});
  }
 
- if(path==='/packages'&&method==='POST'){
+ if(path==='/packages'&&(method==='POST'||method==='PUT')){
   const b=await req.json();
-  if(!b.name)return json({error:'Nama paket wajib.'},400);
-  await db.prepare('INSERT INTO packages(name,monthly_fee,description) VALUES(?,?,?)').bind(b.name,Number(b.monthly_fee||0),b.description||'').run();
+  if(!String(b.name||'').trim())return json({error:'Nama paket wajib.'},400);
+  if(method==='PUT'){
+   const id=Number(b.id);
+   if(!id)return json({error:'ID paket tidak valid.'},400);
+   await db.prepare('UPDATE packages SET name=?,speed=?,monthly_fee=?,description=? WHERE id=?').bind(b.name.trim(),b.speed||'',Number(b.monthly_fee||0),b.description||'',id).run();
+  }else{
+   await db.prepare('INSERT INTO packages(name,speed,monthly_fee,description) VALUES(?,?,?,?)').bind(b.name.trim(),b.speed||'',Number(b.monthly_fee||0),b.description||'').run();
+  }
   return json({ok:true});
  }
 
  if(path==='/packages'&&method==='DELETE'){
   const id=Number(url.searchParams.get('id'));
   if(!id)return json({error:'ID paket tidak valid.'},400);
+  const pkg=await db.prepare('SELECT name FROM packages WHERE id=?').bind(id).first();
+  if(pkg){
+   const used=await db.prepare('SELECT COUNT(*) AS total FROM customers WHERE package_name=?').bind(pkg.name).first();
+   if(Number(used.total)>0)return json({error:'Paket masih digunakan oleh pelanggan.'},409);
+  }
   await db.prepare('DELETE FROM packages WHERE id=?').bind(id).run();
   return json({ok:true});
  }
@@ -720,6 +578,13 @@ async function apiHandler(req,env,url){
   const b=await req.json();
   if(!b.customer_id||!b.payment_date||Number(b.amount)<=0)return json({error:'Data pembayaran belum lengkap.'},400);
   await db.prepare('INSERT INTO payments(customer_id,amount,payment_date,notes) VALUES(?,?,?,?)').bind(Number(b.customer_id),Number(b.amount),b.payment_date,b.notes||'').run();
+  return json({ok:true});
+ }
+
+ if(path==='/payments'&&method==='DELETE'){
+  const id=Number(url.searchParams.get('id'));
+  if(!id)return json({error:'ID pembayaran tidak valid.'},400);
+  await db.prepare('DELETE FROM payments WHERE id=?').bind(id).run();
   return json({ok:true});
  }
 
