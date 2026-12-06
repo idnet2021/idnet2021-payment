@@ -7,7 +7,7 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IDNET2021</title>
+<title>IDNET2021 </title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f9;color:#17243b;font-family:Arial,sans-serif}
