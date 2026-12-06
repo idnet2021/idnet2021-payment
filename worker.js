@@ -1,12 +1,13 @@
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+const FALLBACK_SECRET = 'idnet2021-fallback-secret-sementara';
 
 const html = `<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IDNET2021 Payment</title>
+<title>IDNET2021</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f9;color:#17243b;font-family:Arial,sans-serif}
@@ -149,20 +150,13 @@ const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function api(path,opt={}){
- const ctrl=new AbortController();
- const timer=setTimeout(()=>ctrl.abort(),12000);
- try{
-  const r=await fetch('/api'+path,{
-   ...opt,
-   signal:ctrl.signal,
-   headers:{'Content-Type':'application/json',...(opt.headers||{})}
-  });
-  const d=await r.json().catch(()=>({error:'Jawaban server tidak valid'}));
-  if(!r.ok)throw Error(d.error||'Terjadi kesalahan');
-  return d;
- }finally{
-  clearTimeout(timer);
- }
+ const r=await fetch('/api'+path,{
+  ...opt,
+  headers:{'Content-Type':'application/json',...(opt.headers||{})}
+ });
+ const d=await r.json().catch(()=>({error:'Jawaban server tidak valid'}));
+ if(!r.ok)throw Error(d.error||'Terjadi kesalahan');
+ return d;
 }
 
 async function initialize(){
@@ -171,15 +165,9 @@ async function initialize(){
   $('setup').classList.toggle('hidden',s.admin_exists);
   $('login').classList.toggle('hidden',!s.admin_exists);
   if(s.admin_exists){
-   try{
-    await api('/me');
-    await openApp();
-   }catch(e){
-    $('login').classList.remove('hidden');
-   }
+   try{await api('/me');openApp()}catch(e){}
   }
  }catch(e){
-  $('setup').classList.remove('hidden');
   $('setupmsg').textContent=e.message;
  }
 }
@@ -204,7 +192,7 @@ async function login(){
    username:$('username').value,
    password:$('password').value
   })});
-  await openApp();
+  openApp();
  }catch(e){$('loginmsg').textContent=e.message}
 }
 
@@ -231,8 +219,8 @@ async function refresh(){
  packages=d.packages||[];
  payments=d.payments||[];
  render();
- try{await loadArrears()}catch(e){}
- try{await loadReport()}catch(e){}
+ await loadArrears();
+ await loadReport();
 }
 
 function renderCustomers(){
@@ -268,10 +256,6 @@ function render(){
 
  const due=active.filter(c=>!paid.has(c.id));
  $('dashdue').innerHTML=due.length?due.map(c=>'<p>'+esc(c.name)+' — '+money(c.monthly_fee)+' <small>(Belum bayar)</small></p>').join(''):'Tidak ada tunggakan bulan ini.';
-
- if(typeof window.__dnetRefreshRekap==='function'){
-  window.__dnetRefreshRekap();
- }
 }
 
 function resetCustomer(){
@@ -408,7 +392,6 @@ initialize();
 </script>
 <script>
 (function(){
-  let busy=false;
   function rp(n){return 'Rp'+Number(n||0).toLocaleString('id-ID');}
   function parseRp(s){var a=String(s||'').replace(/[^\d]/g,'');return a?parseInt(a,10):0;}
   function ym(t){
@@ -540,23 +523,15 @@ initialize();
         +'</tr>';
     }).join('');
 
-    var nextHtml='<div style="font-weight:700;font-size:13px;margin-bottom:6px;">Rekap Bulanan Continue</div>'
+    panel.innerHTML='<div style="font-weight:700;font-size:13px;margin-bottom:6px;">Rekap Bulanan Continue</div>'
       +'<table style="width:100%;border-collapse:collapse;font-size:12px;">'
       +'<thead><tr style="text-align:left;color:#475569;"><th style="padding:4px;">Pelanggan</th><th style="padding:4px;">Status Bulanan</th><th style="padding:4px;text-align:right;">Tunggakan</th></tr></thead>'
       +'<tbody>'+(htmlRows||'<tr><td colspan="3" style="padding:6px;color:#64748b;">Belum ada data.</td></tr>')+'</tbody>'
       +'</table>';
-
-    if(panel.innerHTML!==nextHtml){
-      panel.innerHTML=nextHtml;
-    }
   }
-  function run(){
-    if(busy)return;
-    busy=true;
-    try{injectForm();renderRekap();}finally{busy=false;}
-  }
-  window.__dnetRefreshRekap=run;
+  function run(){injectForm();renderRekap();}
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',run);}else{run();}
+  new MutationObserver(run).observe(document.body||document.documentElement,{childList:true,subtree:true});
 })();
 </script>
 </body>
@@ -607,6 +582,10 @@ function getCookie(req){
  return item?item.slice('idnet_session='.length):'';
 }
 
+function getSecret(env){
+ return env?.AUTH_SECRET || FALLBACK_SECRET;
+}
+
 async function createToken(username,secret){
  const payload=b64(enc.encode(JSON.stringify({username,exp:Date.now()+7*24*60*60*1000})));
  return payload+'.'+await hmac(payload,secret);
@@ -641,6 +620,7 @@ async function apiHandler(req,env,url){
  const path=url.pathname.replace(/^\/api/,'');
  const method=req.method;
  const db=env.DB || env.IDNET_DB;
+ const authSecret=getSecret(env);
 
  if(!db)return json({error:'Binding database D1 (DB / IDNET_DB) tidak ditemukan.'},500);
  await ensureSchema(db);
@@ -668,8 +648,7 @@ async function apiHandler(req,env,url){
   const admin=await db.prepare('SELECT id,username,password_hash FROM admins WHERE username=?').bind(String(b.username||'').trim()).first();
   if(!admin||!(await verifyPassword(b.password||'',admin.password_hash)))
    return json({error:'Username atau password salah.'},401);
-  if(!env.AUTH_SECRET)return json({error:'AUTH_SECRET belum diatur.'},500);
-  const token=await createToken(admin.username,env.AUTH_SECRET);
+  const token=await createToken(admin.username,authSecret);
   return json({ok:true},200,{
    'set-cookie':'idnet_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'
   });
@@ -682,10 +661,10 @@ async function apiHandler(req,env,url){
  }
 
  if(path==='/me'&&method==='GET'){
-  return await checkToken(req,env.AUTH_SECRET)?json({ok:true}):json({error:'Login diperlukan.'},401);
+  return await checkToken(req,authSecret)?json({ok:true}):json({error:'Login diperlukan.'},401);
  }
 
- if(!await checkToken(req,env.AUTH_SECRET))
+ if(!await checkToken(req,authSecret))
   return json({error:'Silakan login kembali.'},401);
 
  if(path==='/data'&&method==='GET'){
