@@ -610,13 +610,13 @@ async function ensureSchema(db){
   await db.prepare('ALTER TABLE packages ADD COLUMN speed TEXT').run();
  }
 }
-// === LANJUT BAGIAN 2 DI BAWAH INI ===
+
 async function apiHandler(req,env,url){
  const path=url.pathname.replace(/^\/api/,'');
  const method=req.method;
- const db=env.IDNET_DB;
+ const db=env.DB || env.IDNET_DB;
 
- if(!db)return json({error:'Binding IDNET_DB tidak ditemukan.'},500);
+ if(!db)return json({error:'Binding database D1 (DB / IDNET_DB) tidak ditemukan.'},500);
  await ensureSchema(db);
 
  if(path==='/status'&&method==='GET'){
