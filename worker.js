@@ -149,13 +149,20 @@ const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function api(path,opt={}){
- const r=await fetch('/api'+path,{
-  ...opt,
-  headers:{'Content-Type':'application/json',...(opt.headers||{})}
- });
- const d=await r.json().catch(()=>({error:'Jawaban server tidak valid'}));
- if(!r.ok)throw Error(d.error||'Terjadi kesalahan');
- return d;
+ const ctrl=new AbortController();
+ const timer=setTimeout(()=>ctrl.abort(),12000);
+ try{
+  const r=await fetch('/api'+path,{
+   ...opt,
+   signal:ctrl.signal,
+   headers:{'Content-Type':'application/json',...(opt.headers||{})}
+  });
+  const d=await r.json().catch(()=>({error:'Jawaban server tidak valid'}));
+  if(!r.ok)throw Error(d.error||'Terjadi kesalahan');
+  return d;
+ }finally{
+  clearTimeout(timer);
+ }
 }
 
 async function initialize(){
@@ -164,9 +171,15 @@ async function initialize(){
   $('setup').classList.toggle('hidden',s.admin_exists);
   $('login').classList.toggle('hidden',!s.admin_exists);
   if(s.admin_exists){
-   try{await api('/me');openApp()}catch(e){}
+   try{
+    await api('/me');
+    await openApp();
+   }catch(e){
+    $('login').classList.remove('hidden');
+   }
   }
  }catch(e){
+  $('setup').classList.remove('hidden');
   $('setupmsg').textContent=e.message;
  }
 }
@@ -191,7 +204,7 @@ async function login(){
    username:$('username').value,
    password:$('password').value
   })});
-  openApp();
+  await openApp();
  }catch(e){$('loginmsg').textContent=e.message}
 }
 
@@ -218,8 +231,8 @@ async function refresh(){
  packages=d.packages||[];
  payments=d.payments||[];
  render();
- await loadArrears();
- await loadReport();
+ try{await loadArrears()}catch(e){}
+ try{await loadReport()}catch(e){}
 }
 
 function renderCustomers(){
@@ -255,6 +268,10 @@ function render(){
 
  const due=active.filter(c=>!paid.has(c.id));
  $('dashdue').innerHTML=due.length?due.map(c=>'<p>'+esc(c.name)+' — '+money(c.monthly_fee)+' <small>(Belum bayar)</small></p>').join(''):'Tidak ada tunggakan bulan ini.';
+
+ if(typeof window.__dnetRefreshRekap==='function'){
+  window.__dnetRefreshRekap();
+ }
 }
 
 function resetCustomer(){
@@ -391,6 +408,7 @@ initialize();
 </script>
 <script>
 (function(){
+  let busy=false;
   function rp(n){return 'Rp'+Number(n||0).toLocaleString('id-ID');}
   function parseRp(s){var a=String(s||'').replace(/[^\d]/g,'');return a?parseInt(a,10):0;}
   function ym(t){
@@ -522,15 +540,23 @@ initialize();
         +'</tr>';
     }).join('');
 
-    panel.innerHTML='<div style="font-weight:700;font-size:13px;margin-bottom:6px;">Rekap Bulanan Continue</div>'
+    var nextHtml='<div style="font-weight:700;font-size:13px;margin-bottom:6px;">Rekap Bulanan Continue</div>'
       +'<table style="width:100%;border-collapse:collapse;font-size:12px;">'
       +'<thead><tr style="text-align:left;color:#475569;"><th style="padding:4px;">Pelanggan</th><th style="padding:4px;">Status Bulanan</th><th style="padding:4px;text-align:right;">Tunggakan</th></tr></thead>'
       +'<tbody>'+(htmlRows||'<tr><td colspan="3" style="padding:6px;color:#64748b;">Belum ada data.</td></tr>')+'</tbody>'
       +'</table>';
+
+    if(panel.innerHTML!==nextHtml){
+      panel.innerHTML=nextHtml;
+    }
   }
-  function run(){injectForm();renderRekap();}
+  function run(){
+    if(busy)return;
+    busy=true;
+    try{injectForm();renderRekap();}finally{busy=false;}
+  }
+  window.__dnetRefreshRekap=run;
   if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',run);}else{run();}
-  new MutationObserver(run).observe(document.body||document.documentElement,{childList:true,subtree:true});
 })();
 </script>
 </body>
