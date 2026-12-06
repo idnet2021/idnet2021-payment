@@ -1,8 +1,8 @@
 name = "idnet2021-rekapan"
-main = "src/worker.js"
+main = "worker.js"
 compatibility_date = "2026-12-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "idnet2021-payment"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_name = "idnet2021-db"
+database_id = "8d230cf2-dc2b-42f5-ad18-a6404d1464b3"
