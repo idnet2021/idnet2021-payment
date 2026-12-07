@@ -63,11 +63,6 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 .site-footer{position:fixed;left:0;right:0;bottom:0;background:#e5ecf5;border-top:1px solid #cbd5e1;padding:8px 14px;z-index:20}
 .footer-inner{max-width:960px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#475569}
 .online-dot{color:#16a34a;font-weight:700}
-.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
-.modal-box{background:#fff;border-radius:16px;max-width:440px;width:100%;padding:16px;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.2);max-height:92vh;overflow:auto}
-.modal-box img{max-width:100%;border-radius:10px;border:1px solid #cbd5e1;margin:10px 0}
-.modal-btns{display:flex;gap:8px;flex-wrap:wrap}
-.modal-btns button{flex:1 1 45%;margin:0}
 @media print{.tabs,.menu-btn,.site-footer,form,.no-print,.quick-stack{display:none!important}body{background:#fff;padding-bottom:0}}
 </style>
 </head>
@@ -199,21 +194,6 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     </section>
   </section>
 </main>
-
-<div id="invmodal" class="modal-bg hidden" onclick="if(event.target===this)closeInv()">
-  <div class="modal-box">
-    <h3 style="margin:0 0 6px">Preview Invoice / Struk</h3>
-    <canvas id="invcanvas" width="600" height="760" class="hidden"></canvas>
-    <img id="invpreview" alt="Preview Invoice">
-    <div class="modal-btns">
-      <button type="button" onclick="downloadInv()">⬇ Simpan Gambar</button>
-      <button type="button" style="background:#16a34a" onclick="shareInvWA()">📲 Kirim WA</button>
-      <button type="button" id="copyinvbtn" style="background:#0284c7" onclick="copyInvText()">📋 Salin Teks</button>
-      <button type="button" class="secondary" onclick="closeInv()">Tutup</button>
-    </div>
-  </div>
-</div>
-
 <footer class="site-footer">
   <div class="footer-inner">
     <span>© 2021 <strong>IDNET2021</strong>. All rights reserved.</span>
@@ -223,7 +203,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 
 <script>
 const $=id=>document.getElementById(id);
-let customers=[],packages=[],payments=[],expenses=[],currentInvData=null,logoImgCache=null;
+let customers=[],packages=[],payments=[],expenses=[];
 const today=new Date().toISOString().slice(0,10);
 const monthNow=today.slice(0,7);
 $('paydate').value=today;$('expdate').value=today;$('arrearmonth').value=monthNow;$('reportmonth').value=monthNow;
@@ -282,153 +262,6 @@ function openBillingById(id){
   const c=customers.find(x=>Number(x.id)===Number(id));if(!c)return;
   page('payments');$('paycustomer').value=c.id;$('payamount').value=c.monthly_fee||'';$('paymonth').value=monthNow;$('paystatus').value='paid';$('paynote').value='Tagihan '+labelBulan(monthNow);
 }
-function closeInv(){$('invmodal').classList.add('hidden');}
-function getBrandLogo(onReady){
-  if(logoImgCache&&logoImgCache.complete&&logoImgCache.naturalWidth>0){onReady(logoImgCache);return;}
-  const img=new Image();
-  img.crossOrigin='anonymous';
-  img.onload=()=>{logoImgCache=img;onReady(img);};
-  img.onerror=()=>onReady(null);
-  img.src='https://raw.githubusercontent.com/idnet2021/idnet2021-payment/refs/heads/main/file_0000000030a08207894fe9bb284b3744.png';
-}
-function getArrearsForCustomer(c){
-  const cid=Number(c.id);
-  const custPayments=payments.filter(p=>Number(p.customer_id)===cid);
-  const paidSet=new Set(custPayments.filter(p=>isPaid(p)).map(p=>payBulan(p)).filter(m=>/^\d{4}-\d{2}$/.test(m)));
-  const monthsWithHistory=custPayments.map(p=>payBulan(p)).filter(m=>/^\d{4}-\d{2}$/.test(m)).sort();
-  const startYM=monthsWithHistory[0]||monthNow;
-  const [sy,sm]=startYM.split('-').map(Number);
-  const [ey,em]=monthNow.split('-').map(Number);
-  const unpaidMonths=[];
-  let y=sy,m=sm,guard=0;
-  while((y<ey||(y===ey&&m<=em))&&guard<60){
-    const ym=y+'-'+String(m).padStart(2,'0');
-    if(!paidSet.has(ym))unpaidMonths.push(ym);
-    m++;if(m>12){m=1;y++;}guard++;
-  }
-  const fee=Number(c.monthly_fee||0);
-  const monthsCount=unpaidMonths.length;
-  const totalDue=monthsCount*fee;
-  const labels=unpaidMonths.map(ym=>labelBulan(ym));
-  return {unpaidMonths,labels,monthsCount,totalDue};
-}
-function makeInvoice(opts){
-  let inv={};
-  if(opts.type==='payment'){
-    const p=payments.find(x=>Number(x.id)===Number(opts.id));if(!p)return;
-    const c=customers.find(x=>Number(x.id)===Number(p.customer_id))||{};
-    inv={no:'INV-'+String(p.id).padStart(5,'0'),name:p.customer_name||c.name||'Pelanggan',phone:c.phone||'',pkg:c.package_name||'Paket Internet',period:labelBulan(payBulan(p)),date:p.payment_date,method:p.method||'Cash',amount:Number(p.amount||0),paid:isPaid(p),note:p.notes||'-',arrearsMonths:[],monthsCount:0};
-  }else{
-    const c=customers.find(x=>Number(x.id)===Number(opts.id));if(!c)return;
-    const arr=getArrearsForCustomer(c);
-    const hasArrears=arr.monthsCount>1;
-    inv={no:'TAG-'+monthNow.replace('-','')+'-'+c.id,name:c.name,phone:c.phone||'',pkg:c.package_name||'Paket Internet',period:hasArrears?(arr.monthsCount+' Bulan ('+arr.labels[0]+' - '+arr.labels[arr.labels.length-1]+')'):labelBulan(monthNow),date:today,method:'-',amount:arr.totalDue>0?arr.totalDue:Number(c.monthly_fee||0),paid:false,note:hasArrears?'Akumulasi tunggakan tagihan bulanan':'Tagihan bulanan layanan internet',arrearsMonths:arr.labels,monthsCount:arr.monthsCount};
-  }
-  currentInvData=inv;
-  getBrandLogo(logo=>{drawInvoiceCanvas(inv,logo);$('invmodal').classList.remove('hidden');});
-}
-function drawInvoiceCanvas(inv,logo){
-  const cv=$('invcanvas'),ctx=cv.getContext('2d');
-  const hasArrearsList=!inv.paid&&Array.isArray(inv.arrearsMonths)&&inv.arrearsMonths.length>0;
-  cv.height=760+(hasArrearsList?64:0);
-  const W=cv.width,H=cv.height;
-  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);
-  const grad=ctx.createLinearGradient(0,0,W,160);grad.addColorStop(0,'#051c3b');grad.addColorStop(1,'#0c588d');
-  ctx.fillStyle=grad;ctx.fillRect(0,0,W,160);
-  let textX=36;
-  if(logo){
-    const maxH=68,maxW=130;
-    const ratio=Math.min(maxW/logo.naturalWidth,maxH/logo.naturalHeight);
-    const lw=Math.round(logo.naturalWidth*ratio),lh=Math.round(logo.naturalHeight*ratio);
-    const ly=32+Math.round((maxH-lh)/2);
-    ctx.fillStyle='rgba(255,255,255,0.12)';ctx.beginPath();ctx.roundRect(32,28,lw+16,lh+12,12);ctx.fill();
-    ctx.drawImage(logo,40,ly,lw,lh);
-    textX=40+lw+22;
-  }
-  ctx.fillStyle='#ffffff';ctx.font='bold 26px Segoe UI, Arial, sans-serif';ctx.fillText('IDNET2021',textX,58);
-  ctx.font='15px Segoe UI, Arial, sans-serif';ctx.fillStyle='#bae6fd';ctx.fillText('ISP Billing & Internet Service',textX,85);
-  ctx.font='bold 15px Segoe UI, Arial, sans-serif';ctx.fillStyle='#f0fdfa';ctx.fillText('No: '+inv.no,textX,122);
-  const badgeLabel=inv.paid?'✓ LUNAS':(inv.monthsCount>1?'TUNGGAKAN ('+inv.monthsCount+' BLN)':'BELUM BAYAR');
-  ctx.fillStyle=inv.paid?'#16a34a':(inv.monthsCount>1?'#d97706':'#dc2626');
-  ctx.beginPath();ctx.roundRect(W-234,46,198,44,22);ctx.fill();
-  ctx.fillStyle='#ffffff';ctx.font='bold 15px Segoe UI, Arial, sans-serif';ctx.textAlign='center';
-  ctx.fillText(badgeLabel,W-135,74);ctx.textAlign='left';
-  const rows=[['Nama Pelanggan',inv.name],['Paket Layanan',inv.pkg],['Periode Tagihan',inv.period],['Tanggal',inv.date],['Metode Bayar',inv.method],['Catatan',inv.note]];
-  let y=210;
-  rows.forEach(([label,val])=>{
-    ctx.fillStyle='#64748b';ctx.font='16px Segoe UI, Arial, sans-serif';ctx.fillText(label,36,y);
-    ctx.fillStyle='#0f172a';ctx.font='bold 17px Segoe UI, Arial, sans-serif';ctx.textAlign='right';ctx.fillText(String(val).slice(0,36),W-36,y);ctx.textAlign='left';
-    ctx.strokeStyle='#e2e8f0';ctx.beginPath();ctx.moveTo(36,y+18);ctx.lineTo(W-36,y+18);ctx.stroke();y+=53;
-  });
-  if(hasArrearsList){
-    const daftarBulan=inv.arrearsMonths.join(', ');
-    ctx.fillStyle='#fffbeb';ctx.beginPath();ctx.roundRect(36,y-6,W-72,58,10);ctx.fill();
-    ctx.strokeStyle='#fcd34d';ctx.stroke();
-    ctx.fillStyle='#92400e';ctx.font='bold 14px Segoe UI, Arial, sans-serif';ctx.fillText('Bulan Belum Lunas ('+inv.monthsCount+' bulan):',50,y+16);
-    ctx.fillStyle='#78350f';ctx.font='14px Segoe UI, Arial, sans-serif';ctx.fillText(daftarBulan.slice(0,62),50,y+38);
-    y+=66;
-  }
-  ctx.fillStyle='#f1f5f9';ctx.beginPath();ctx.roundRect(36,y+10,W-72,95,14);ctx.fill();
-  ctx.fillStyle='#475569';ctx.font='bold 16px Segoe UI, Arial, sans-serif';ctx.fillText(hasArrearsList?'TOTAL AKUMULASI TAGIHAN':'TOTAL TAGIHAN',56,y+46);
-  ctx.fillStyle=hasArrearsList?'#dc2626':'#0d9488';ctx.font='bold 32px Segoe UI, Arial, sans-serif';ctx.textAlign='right';ctx.fillText(money(inv.amount),W-56,y+78);ctx.textAlign='left';
-  ctx.fillStyle='#64748b';ctx.font='14px Segoe UI, Arial, sans-serif';ctx.textAlign='center';
-  ctx.fillText('Terima kasih atas kepercayaan Anda menggunakan IDNET2021.',W/2,H-55);
-  ctx.fillText('Simpan gambar ini sebagai bukti transaksi yang sah.',W/2,H-32);ctx.textAlign='left';
-  $('invpreview').src=cv.toDataURL('image/png');
-}
-function downloadInv(){
-  if(!currentInvData)return;
-  const a=document.createElement('a');
-  a.download='Invoice-'+currentInvData.name.replace(/\s+/g,'_')+'-'+currentInvData.period+'.png';
-  a.href=$('invcanvas').toDataURL('image/png');a.click();
-}
-function formatInvText(inv){
-  const statusText=inv.paid?'LUNAS (Terima kasih)':(inv.monthsCount>1?'TUNGGAKAN ('+inv.monthsCount+' BULAN)':'BELUM BAYAR');
-  const lines=[
-    '*IDNET2021 - '+(inv.paid?'BUKTI PEMBAYARAN':'TAGIHAN INTERNET')+'*',
-    'No. Ref: '+inv.no,
-    'Nama: '+inv.name,
-    'Paket: '+inv.pkg,
-    'Periode: '+inv.period,
-    'Tanggal: '+inv.date,
-    'Status: '+statusText,
-    'Metode: '+inv.method
-  ];
-  if(!inv.paid&&Array.isArray(inv.arrearsMonths)&&inv.arrearsMonths.length>0){
-    lines.push('Daftar Bulan Tunggakan: '+inv.arrearsMonths.join(', '));
-  }
-  lines.push('Total Akumulasi: *'+money(inv.amount)+'*');
-  lines.push('Catatan: '+inv.note);
-  return lines.join('\n');
-}
-async function copyInvText(){
-  if(!currentInvData)return;
-  const text=formatInvText(currentInvData);
-  const btn=$('copyinvbtn');
-  try{
-    if(navigator.clipboard&&window.isSecureContext){
-      await navigator.clipboard.writeText(text);
-    }else{
-      const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
-      document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);
-    }
-    if(btn){const old=btn.textContent;btn.textContent='✓ Tersalin';setTimeout(()=>{btn.textContent=old;},1600);}
-  }catch(e){prompt('Salin teks ringkasan berikut secara manual:',text);}
-}
-async function shareInvWA(){
-  if(!currentInvData)return;
-  const text='Halo '+currentInvData.name+', berikut '+(currentInvData.paid?'bukti pembayaran':'invoice tagihan')+' internet IDNET2021 periode '+currentInvData.period+' sebesar '+money(currentInvData.amount)+'.';
-  if(navigator.canShare){
-    $('invcanvas').toBlob(async blob=>{
-      const file=new File([blob],'invoice.png',{type:'image/png'});
-      if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Invoice IDNET2021',text});return;}
-    });
-  }
-  downloadInv();
-  const phone=String(currentInvData.phone||'').replace(/\D/g,'').replace(/^0/,'62');
-  if(phone)window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank','noopener');
-  else alert('Gambar tersimpan! Silakan kirim manual karena nomor WA pelanggan belum diisi.');
-}
 function renderCustomers(){
   const q=($('csearch')?.value||'').trim().toLowerCase();
   const list=customers.filter(c=>!q||String(c.name||'').toLowerCase().includes(q)||String(c.package_name||'').toLowerCase().includes(q)||String(c.address||'').toLowerCase().includes(q));
@@ -462,13 +295,13 @@ function render(){
   $('packagerows').innerHTML=packages.map(p=>'<div class="card"><b>'+esc(p.name)+'</b>'+(p.speed?' • <small>'+esc(p.speed)+'</small>':'')+' • '+money(p.monthly_fee)+(p.description?'<br><small>'+esc(p.description)+'</small>':'')+'<br><button type="button" class="small" onclick="editPackage('+p.id+')">Edit</button><button type="button" class="small danger" onclick="deletePackage('+p.id+')">Hapus</button></div>').join('');
   $('paymentrows').innerHTML=payments.slice(0,100).map(p=>{
     const stLabel=isPaid(p)?'<span class="badge-ok">Lunas</span>':'<span class="badge-due">Belum Bayar</span>';
-    return '<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+'<br><small>Bulan '+esc(payBulan(p)||'-')+' • '+stLabel+' • '+esc(p.method||'Cash')+'</small></td><td>'+money(p.amount)+'</td><td><button type="button" class="small" style="background:#2563eb" onclick="makeInvoice({type:\'payment\',id:'+p.id+'})">🧾 Struk</button><button type="button" class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td></tr>';
+    return '<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+'<br><small>Bulan '+esc(payBulan(p)||'-')+' • '+stLabel+' • '+esc(p.method||'Cash')+'</small></td><td>'+money(p.amount)+'</td><td><button type="button" class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td></tr>';
   }).join('');
   $('dashdue').innerHTML=dueList.length?dueList.map(c=>{
     const pkg=packages.find(p=>p.name===c.package_name);
     const subText=pkg?.speed?esc(pkg.speed):(c.package_name?esc(c.package_name):money(c.monthly_fee||0));
     const isArrears=payments.some(p=>Number(p.customer_id)===Number(c.id)&&!isPaid(p));
-    return '<div class="due-item"><div><div class="due-name">'+esc(c.name)+'</div><div class="due-pkg">'+subText+'</div></div><div class="due-actions"><span class="pill-status '+(isArrears?'pill-tunggakan':'pill-belum')+'">'+(isArrears?'Tunggakan':'Belum Bayar')+'</span><button type="button" class="warn-link" onclick="makeInvoice({type:\'due\',id:'+c.id+'})">🧾 Invoice</button><button type="button" class="warn-link" onclick="sendReminderById('+c.id+')">🕒 WA</button><button type="button" class="doc-btn" onclick="openBillingById('+c.id+')">📄</button></div></div>';
+    return '<div class="due-item"><div><div class="due-name">'+esc(c.name)+'</div><div class="due-pkg">'+subText+'</div></div><div class="due-actions"><span class="pill-status '+(isArrears?'pill-tunggakan':'pill-belum')+'">'+(isArrears?'Tunggakan':'Belum Bayar')+'</span><button type="button" class="warn-link" onclick="sendReminderById('+c.id+')">🕒 Kirim Peringatan</button><button type="button" class="doc-btn" onclick="openBillingById('+c.id+')">📄</button></div></div>';
   }).join(''):'<p class="badge-ok">Semua '+active.length+' pelanggan aktif sudah lunas pada bulan '+esc(labelBulan(monthNow))+'.</p>';
 }
 function resetCustomer(){$('customerform').reset();$('cid').value='';$('csavebtn').textContent='Simpan pelanggan';}
