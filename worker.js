@@ -7,21 +7,21 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IDNET2021 Rekapan</title>
+<title>IDNET2021 Billing System</title>
 <style>
 *{box-sizing:border-box}
-:root{--bg:#eef3f9;--surface:#ffffff;--ink:#0f172a;--muted:#64748b;--teal:#0d9488}
+:root{--bg:#eef3f9;--surface:#fff;--ink:#0f172a;--muted:#64748b;--teal:#0d9488}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Segoe UI',Roboto,Arial,sans-serif;padding-bottom:52px}
-.topbar{background:linear-gradient(125deg,#051c3b 0%,#093b73 55%,#0c588d 100%);color:#fff;padding:12px 16px 14px}
-.topbar-inner{max-width:960px;margin:0 auto}
+.topbar{background:linear-gradient(125deg,#051c3b,#093b73 55%,#0c588d);color:#fff;padding:12px 16px 14px}
+.topbar-inner{max-width:960px;margin:auto}
 .brand-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .brand-link{display:flex;align-items:center;gap:8px;text-decoration:none;color:#fff}
 .brand-logo{height:54px;width:auto;max-width:220px;object-fit:contain;display:block}
-.isp-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(13,148,136,.28);border:1.5px solid #2dd4bf;color:#f0fdfa;font-weight:700;font-size:12px;white-space:nowrap}
+.isp-pill{padding:6px 12px;border-radius:999px;background:rgba(13,148,136,.28);border:1.5px solid #2dd4bf;color:#f0fdfa;font-weight:700;font-size:12px}
 .greet-row{margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .greet-row h1{margin:0;font-size:19px;font-weight:500}
 .menu-btn{width:auto;margin:0;padding:4px 8px;background:transparent;color:#fff;border:0;font-size:21px;cursor:pointer}
-main{max-width:960px;margin:0 auto;padding:12px 14px}
+main{max-width:960px;margin:auto;padding:12px 14px}
 .panel,.card{background:var(--surface);padding:14px;border-radius:14px;margin:10px 0;box-shadow:0 3px 12px rgba(15,23,42,.06);border:1px solid #e6edf5}
 input,select,button{width:100%;padding:11px 12px;margin:5px 0;border-radius:10px;border:1px solid #cbd5e1;font-size:14px;background:#fff;color:var(--ink)}
 button{background:var(--teal);color:#fff;border:0;font-weight:700;cursor:pointer}
@@ -38,9 +38,9 @@ button.small{width:auto;padding:6px 10px;font-size:12px;margin:2px 4px 2px 0;bor
 .kpi-2{background:linear-gradient(135deg,#065460,#22c55e)}
 .kpi-3{background:linear-gradient(135deg,#0d9488,#f97316)}
 .kpi-4{background:linear-gradient(135deg,#063875,#22c55e)}
-.kpi-label{display:block;font-size:12px;font-weight:600;line-height:1.25}
-.kpi-val{margin:4px 0 0;font-size:20px;font-weight:800;line-height:1.2;word-break:break-word}
-.kpi-sub{margin-top:4px;font-size:11px;line-height:1.3}
+.kpi-label{font-size:12px;font-weight:600}
+.kpi-val{margin:4px 0 0;font-size:20px;font-weight:800;word-break:break-word}
+.kpi-sub{margin-top:4px;font-size:11px}
 .section-box{background:#fff;border-radius:16px;margin:12px 0;overflow:hidden;border:1px solid #e2ebf5}
 .section-head{background:#d7e5f7;color:#0f294a;padding:11px 14px;font-size:15px;font-weight:800}
 .section-body{padding:6px 14px 12px}
@@ -51,18 +51,32 @@ button.small{width:auto;padding:6px 10px;font-size:12px;margin:2px 4px 2px 0;bor
 .pill-status{padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;color:#fff}
 .pill-belum{background:#ef4444}
 .pill-tunggakan{background:#f59e0b}
-.warn-link{background:transparent;color:#0f172a;border:0;width:auto;margin:0;padding:4px 6px;font-size:12px;font-weight:700;cursor:pointer}
-.doc-btn{width:30px;height:30px;margin:0;padding:0;border-radius:7px;background:#2563eb;color:#fff;font-size:14px}
+.warn-link{background:transparent;color:#0f172a;border:0;width:auto;margin:0;padding:4px 6px;font-size:12px}
+.doc-btn{width:30px;height:30px;margin:0;padding:0;border-radius:7px;background:#2563eb}
 .quick-stack{display:flex;flex-direction:column;gap:9px;padding-top:6px}
-.quick-btn{margin:0;padding:12px 14px;border-radius:11px;color:#fff;font-size:14.5px;font-weight:700;text-align:left}
+.quick-btn{margin:0;padding:12px 14px;border-radius:11px;text-align:left}
 .q-blue{background:#2563eb}.q-green{background:#16a34a}.q-amber{background:#d97706}.q-purple{background:#7c3aed}
 table{width:100%;border-collapse:collapse}
 td,th{padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top;font-size:13px}
 .wrap{overflow:auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{color:#dc2626;font-weight:700}
 .site-footer{position:fixed;left:0;right:0;bottom:0;background:#e5ecf5;border-top:1px solid #cbd5e1;padding:8px 14px;z-index:20}
-.footer-inner{max-width:960px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#475569}
+.footer-inner{max-width:960px;margin:auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#475569}
 .online-dot{color:#16a34a;font-weight:700}
+
+/* CETAK TAGIHAN JPG */
+.invoice-form label{display:block;font-size:13px;font-weight:700;margin-top:9px;color:#334155}
+.invoice-form input{margin-top:5px}
+.invoice-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.invoice-actions button{margin:0}
+.download-btn{background:#2563eb}
+.preview-box{margin-top:18px;background:#f1f5f9;padding:10px;border-radius:12px}
+.preview-box img{width:100%;height:auto;display:block;border-radius:8px}
+.preview-title{font-weight:800;margin:5px 0 10px}
+@media(max-width:480px){
+ .invoice-actions{grid-template-columns:1fr}
+ .brand-logo{max-width:175px;height:46px}
+}
 @media print{.tabs,.menu-btn,.site-footer,form,.no-print,.quick-stack{display:none!important}body{background:#fff;padding-bottom:0}}
 </style>
 </head>
@@ -77,7 +91,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     </div>
     <div class="greet-row">
       <h1>Halo, <strong id="adminname">Admin</strong></h1>
-      <button type="button" class="menu-btn" onclick="toggleNav()" aria-label="Menu">☰</button>
+      <button type="button" class="menu-btn" onclick="toggleNav()">☰</button>
     </div>
   </div>
 </header>
@@ -108,6 +122,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <button type="button" class="tab-btn" data-tab="expenses" onclick="page('expenses')">⊖ Pengeluaran</button>
       <button type="button" class="tab-btn" data-tab="arrears" onclick="page('arrears')">⚠ Tunggakan</button>
       <button type="button" class="tab-btn" data-tab="reports" onclick="page('reports')">📊 Laporan</button>
+      <button type="button" class="tab-btn" data-tab="invoice" onclick="page('invoice')">📄 Cetak Tagihan JPG</button>
       <button type="button" class="tab-btn" onclick="logout()">↪ Keluar</button>
     </nav>
 
@@ -136,11 +151,15 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     <section id="customers" class="panel hidden">
       <h3>Data Pelanggan</h3>
       <form id="customerform">
-        <input type="hidden" id="cid"><input id="cname" placeholder="Nama pelanggan" required>
-        <input id="cphone" placeholder="Nomor WhatsApp"><input id="caddress" placeholder="Alamat">
-        <select id="cpackage"></select><input id="cfee" type="number" placeholder="Biaya bulanan" required>
+        <input type="hidden" id="cid">
+        <input id="cname" placeholder="Nama pelanggan" required>
+        <input id="cphone" placeholder="Nomor WhatsApp">
+        <input id="caddress" placeholder="Alamat">
+        <select id="cpackage"></select>
+        <input id="cfee" type="number" placeholder="Biaya bulanan" required>
         <select id="cstatus"><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
-        <button id="csavebtn">Simpan pelanggan</button><button type="button" class="secondary" onclick="resetCustomer()">Batal</button>
+        <button id="csavebtn">Simpan pelanggan</button>
+        <button type="button" class="secondary" onclick="resetCustomer()">Batal</button>
       </form>
       <input id="csearch" placeholder="Cari nama, paket, atau alamat..." oninput="renderCustomers()">
       <div class="wrap"><table><thead><tr><th>Nama</th><th>Paket</th><th>Biaya</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="customerrows"></tbody></table></div>
@@ -149,9 +168,12 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     <section id="packages" class="panel hidden">
       <h3>Paket Internet</h3>
       <form id="packageform">
-        <input type="hidden" id="pid"><input id="pname" placeholder="Nama paket" required>
-        <input id="pspeed" placeholder="Kecepatan (misal: 10 Mbps)"><input id="pfee" type="number" placeholder="Harga bulanan" required>
-        <input id="pdesc" placeholder="Keterangan"><button id="psavebtn">Simpan paket</button>
+        <input type="hidden" id="pid">
+        <input id="pname" placeholder="Nama paket" required>
+        <input id="pspeed" placeholder="Kecepatan (misal: 10 Mbps)">
+        <input id="pfee" type="number" placeholder="Harga bulanan" required>
+        <input id="pdesc" placeholder="Keterangan">
+        <button id="psavebtn">Simpan paket</button>
         <button type="button" class="secondary" onclick="resetPackage()">Batal</button>
       </form>
       <div id="packagerows"></div>
@@ -160,11 +182,13 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     <section id="payments" class="panel hidden">
       <h3>Catat Pembayaran</h3>
       <form id="paymentform">
-        <select id="paycustomer" required></select><input id="payamount" type="number" placeholder="Nominal pembayaran" required>
+        <select id="paycustomer" required></select>
+        <input id="payamount" type="number" placeholder="Nominal pembayaran" required>
         <input id="paydate" type="date" required>
         <div class="grid"><select id="paymonth"></select><select id="paystatus"><option value="paid">Bayar (Lunas)</option><option value="unpaid">Belum Bayar (Tunggakan)</option></select></div>
         <select id="paymethod"><option value="Cash">Cash</option><option value="Transfer">Transfer</option></select>
-        <input id="paynote" placeholder="Catatan"><button>Simpan pembayaran</button>
+        <input id="paynote" placeholder="Catatan">
+        <button>Simpan pembayaran</button>
       </form>
       <h3>Riwayat pembayaran</h3>
       <div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody id="paymentrows"></tbody></table></div>
@@ -173,8 +197,9 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     <section id="expenses" class="panel hidden">
       <h3>Catat Pengeluaran / Terpakai</h3>
       <form id="expenseform">
-        <input id="expamount" type="number" placeholder="Nominal terpakai (misal: 150000)" required>
-        <input id="expdate" type="date" required><input id="expnote" placeholder="Keperluan (misal: Beli kabel)" required>
+        <input id="expamount" type="number" placeholder="Nominal terpakai" required>
+        <input id="expdate" type="date" required>
+        <input id="expnote" placeholder="Keperluan" required>
         <button>Simpan pengeluaran</button>
       </form>
       <div id="expsummary"></div>
@@ -184,16 +209,62 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 
     <section id="arrears" class="panel hidden">
       <h3>Rekap Tunggakan Bulanan</h3>
-      <input id="arrearmonth" type="month"><button type="button" onclick="loadArrears()">Tampilkan</button><div id="arrearrows"></div>
+      <input id="arrearmonth" type="month">
+      <button type="button" onclick="loadArrears()">Tampilkan</button>
+      <div id="arrearrows"></div>
     </section>
 
     <section id="reports" class="panel hidden">
       <h3>Laporan</h3>
-      <input id="reportmonth" type="month"><button type="button" onclick="loadReport()">Tampilkan</button><div id="reportdata"></div>
+      <input id="reportmonth" type="month">
+      <button type="button" onclick="loadReport()">Tampilkan</button>
+      <div id="reportdata"></div>
       <button type="button" class="secondary no-print" onclick="window.print()">Cetak</button>
+    </section>
+
+    <!-- MENU CETAK TAGIHAN JPG -->
+    <section id="invoice" class="panel hidden">
+      <h3>📄 Buat Tagihan Internet JPG</h3>
+      <p><small>Isi data secara manual, kemudian buat gambar dan download untuk dikirim melalui WhatsApp.</small></p>
+
+      <form id="invoiceform" class="invoice-form">
+        <label>Nama pelanggan</label>
+        <input id="invname" placeholder="Contoh: Budi Santoso" required>
+
+        <label>Alamat pelanggan</label>
+        <input id="invaddress" placeholder="Alamat lengkap pelanggan" required>
+
+        <label>Nomor WhatsApp (opsional)</label>
+        <input id="invphone" type="tel" placeholder="Contoh: 081234567890">
+
+        <label>Periode tagihan</label>
+        <input id="invperiod" placeholder="Contoh: Desember 2026" required>
+
+        <label>Biaya tagihan (Rupiah)</label>
+        <input id="invamount" type="number" min="1" placeholder="Contoh: 275000" required>
+
+        <label>Tanggal jatuh tempo</label>
+        <input id="invdue" type="date" required>
+
+        <div class="invoice-actions">
+          <button type="submit">🎨 Buat Tagihan JPG</button>
+          <button type="button" class="secondary" onclick="resetInvoice()">↻ Reset Form</button>
+        </div>
+      </form>
+
+      <div id="invoicepreview" class="preview-box hidden">
+        <div class="preview-title">Hasil Tagihan:</div>
+        <img id="invoiceimage" alt="Preview tagihan IDNET2021">
+        <div class="invoice-actions">
+          <button type="button" class="download-btn" onclick="downloadInvoice()">⬇ Download JPG</button>
+          <button type="button" class="secondary" onclick="resetInvoice()">Buat Tagihan Baru</button>
+        </div>
+        <p><small>Setelah diunduh, buka WhatsApp dan kirim gambar tersebut kepada pelanggan.</small></p>
+      </div>
     </section>
   </section>
 </main>
+
 <footer class="site-footer">
   <div class="footer-inner">
     <span>© 2021 <strong>IDNET2021</strong>. All rights reserved.</span>
@@ -204,68 +275,147 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 <script>
 const $=id=>document.getElementById(id);
 let customers=[],packages=[],payments=[],expenses=[];
+let invoiceBlob=null;
 const today=new Date().toISOString().slice(0,10);
 const monthNow=today.slice(0,7);
-$('paydate').value=today;$('expdate').value=today;$('arrearmonth').value=monthNow;$('reportmonth').value=monthNow;
 const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-function labelBulan(ym){if(!/^\d{4}-\d{2}$/.test(ym||''))return ym||'-';const [y,m]=ym.split('-').map(Number);return (NAMA_BULAN[m-1]||m)+' '+y;}
+$('paydate').value=today;
+$('expdate').value=today;
+$('arrearmonth').value=monthNow;
+$('reportmonth').value=monthNow;
+$('invdue').value=today;
+
+function labelBulan(ym){
+  if(!/^\\d{4}-\\d{2}$/.test(ym||''))return ym||'-';
+  const [y,m]=ym.split('-').map(Number);
+  return (NAMA_BULAN[m-1]||m)+' '+y;
+}
+function formatTanggal(value){
+  if(!value)return '-';
+  const d=new Date(value+'T00:00:00');
+  if(isNaN(d))return value;
+  return d.getDate()+' '+NAMA_BULAN[d.getMonth()]+' '+d.getFullYear();
+}
 function isiPilihanBulan(){
-  const [y0,m0]=monthNow.split('-').map(Number);const opts=[];
-  for(let offset=-12;offset<=6;offset++){let y=y0,m=m0+offset;while(m<1){m+=12;y--;}while(m>12){m-=12;y++;}const ym=y+'-'+String(m).padStart(2,'0');opts.push('<option value="'+ym+'">Tagihan '+labelBulan(ym)+' ('+ym+')</option>');}
-  $('paymonth').innerHTML=opts.join('');$('paymonth').value=monthNow;
+  const [y0,m0]=monthNow.split('-').map(Number);
+  const opts=[];
+  for(let offset=-12;offset<=6;offset++){
+    let y=y0,m=m0+offset;
+    while(m<1){m+=12;y--;}
+    while(m>12){m-=12;y++;}
+    const ym=y+'-'+String(m).padStart(2,'0');
+    opts.push('<option value="'+ym+'">Tagihan '+labelBulan(ym)+' ('+ym+')</option>');
+  }
+  $('paymonth').innerHTML=opts.join('');
+  $('paymonth').value=monthNow;
 }
 isiPilihanBulan();
 const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isPaid=p=>(p.status||'paid')!=='unpaid';
-const payBulan=p=>/^\d{4}-\d{2}$/.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
+const payBulan=p=>/^\\d{4}-\\d{2}$/.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
 const expBulan=x=>String(x.expense_date||'').slice(0,7);
+
 function toggleNav(){$('mainnav').classList.toggle('hidden');}
+
 async function api(path,opt={}){
   const r=await fetch('/api'+path,{...opt,headers:{'Content-Type':'application/json',...(opt.headers||{})}});
   const d=await r.json().catch(()=>({error:'Jawaban server tidak valid'}));
-  if(!r.ok)throw Error(d.error||'Terjadi kesalahan');return d;
+  if(!r.ok)throw Error(d.error||'Terjadi kesalahan');
+  return d;
 }
 async function initialize(){
   try{
-    const s=await api('/status');$('setup').classList.toggle('hidden',s.admin_exists);$('login').classList.toggle('hidden',!s.admin_exists);
-    if(s.admin_exists){try{await api('/me');openApp()}catch(e){}}
-  }catch(e){$('setup').classList.remove('hidden');$('setupmsg').textContent=e.message;}
+    const s=await api('/status');
+    $('setup').classList.toggle('hidden',s.admin_exists);
+    $('login').classList.toggle('hidden',!s.admin_exists);
+    if(s.admin_exists){
+      try{await api('/me');openApp();}catch(e){}
+    }
+  }catch(e){
+    $('setup').classList.remove('hidden');
+    $('setupmsg').textContent=e.message;
+  }
 }
 async function createAdmin(){
-  try{await api('/setup',{method:'POST',body:JSON.stringify({setup_key:$('setupkey').value,username:$('newuser').value,password:$('newpass').value})});
-  $('setupmsg').textContent='Admin berhasil dibuat. Silakan login.';$('setup').classList.add('hidden');$('login').classList.remove('hidden');$('username').value=$('newuser').value;}catch(e){$('setupmsg').textContent=e.message}
+  try{
+    await api('/setup',{method:'POST',body:JSON.stringify({
+      setup_key:$('setupkey').value,
+      username:$('newuser').value,
+      password:$('newpass').value
+    })});
+    $('setupmsg').textContent='Admin berhasil dibuat. Silakan login.';
+    $('setup').classList.add('hidden');
+    $('login').classList.remove('hidden');
+    $('username').value=$('newuser').value;
+  }catch(e){$('setupmsg').textContent=e.message;}
 }
 async function login(){
-  try{await api('/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});
-  if($('username').value)$('adminname').textContent=$('username').value;openApp();}catch(e){$('loginmsg').textContent=e.message}
+  try{
+    await api('/login',{method:'POST',body:JSON.stringify({
+      username:$('username').value,
+      password:$('password').value
+    })});
+    if($('username').value)$('adminname').textContent=$('username').value;
+    openApp();
+  }catch(e){$('loginmsg').textContent=e.message;}
 }
-async function logout(){try{await api('/logout',{method:'POST'})}catch(e){}location.reload();}
-async function openApp(){$('setup').classList.add('hidden');$('login').classList.add('hidden');$('app').classList.remove('hidden');await refresh();}
+async function logout(){
+  try{await api('/logout',{method:'POST'});}catch(e){}
+  location.reload();
+}
+async function openApp(){
+  $('setup').classList.add('hidden');
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  await refresh();
+}
 function page(id){
-  document.querySelectorAll('#app .panel, #app #dashboard').forEach(x=>x.classList.add('hidden'));
+  document.querySelectorAll('#app .panel,#app #dashboard').forEach(x=>x.classList.add('hidden'));
   $(id).classList.remove('hidden');
   document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
 }
 async function refresh(){
-  const d=await api('/data');customers=d.customers||[];packages=d.packages||[];payments=d.payments||[];expenses=d.expenses||[];
-  render();await loadArrears();await loadReport();
+  const d=await api('/data');
+  customers=d.customers||[];
+  packages=d.packages||[];
+  payments=d.payments||[];
+  expenses=d.expenses||[];
+  render();
+  await loadArrears();
+  await loadReport();
 }
 function sendReminderById(id){
-  const c=customers.find(x=>Number(x.id)===Number(id));if(!c)return;
-  const phone=String(c.phone||'').replace(/\D/g,'').replace(/^0/,'62');
+  const c=customers.find(x=>Number(x.id)===Number(id));
+  if(!c)return;
+  const phone=String(c.phone||'').replace(/\\D/g,'').replace(/^0/,'62');
   const msg=encodeURIComponent('Halo '+c.name+', pengingat tagihan internet IDNET2021 periode '+labelBulan(monthNow)+' sebesar '+money(c.monthly_fee||0)+'. Terima kasih.');
   if(phone)window.open('https://wa.me/'+phone+'?text='+msg,'_blank','noopener');
   else alert('Nomor WhatsApp '+c.name+' belum diisi.');
 }
 function openBillingById(id){
-  const c=customers.find(x=>Number(x.id)===Number(id));if(!c)return;
-  page('payments');$('paycustomer').value=c.id;$('payamount').value=c.monthly_fee||'';$('paymonth').value=monthNow;$('paystatus').value='paid';$('paynote').value='Tagihan '+labelBulan(monthNow);
+  const c=customers.find(x=>Number(x.id)===Number(id));
+  if(!c)return;
+  page('payments');
+  $('paycustomer').value=c.id;
+  $('payamount').value=c.monthly_fee||'';
+  $('paymonth').value=monthNow;
+  $('paystatus').value='paid';
+  $('paynote').value='Tagihan '+labelBulan(monthNow);
 }
 function renderCustomers(){
   const q=($('csearch')?.value||'').trim().toLowerCase();
-  const list=customers.filter(c=>!q||String(c.name||'').toLowerCase().includes(q)||String(c.package_name||'').toLowerCase().includes(q)||String(c.address||'').toLowerCase().includes(q));
-  $('customerrows').innerHTML=list.map(c=>'<tr><td>'+esc(c.name)+'<br><small>'+esc(c.phone||'-')+' • '+esc(c.address||'-')+'</small></td><td>'+esc(c.package_name||'-')+'</td><td>'+money(c.monthly_fee)+'</td><td>'+(c.status==='active'?'Aktif':'Nonaktif')+'</td><td><button type="button" class="small" onclick="editCustomer('+c.id+')">Edit</button><button type="button" class="small danger" onclick="deleteCustomer('+c.id+')">Hapus</button></td></tr>').join('');
+  const list=customers.filter(c=>!q||
+    String(c.name||'').toLowerCase().includes(q)||
+    String(c.package_name||'').toLowerCase().includes(q)||
+    String(c.address||'').toLowerCase().includes(q));
+  $('customerrows').innerHTML=list.map(c=>
+    '<tr><td>'+esc(c.name)+'<br><small>'+esc(c.phone||'-')+' • '+esc(c.address||'-')+'</small></td>'+
+    '<td>'+esc(c.package_name||'-')+'</td><td>'+money(c.monthly_fee)+'</td>'+
+    '<td>'+(c.status==='active'?'Aktif':'Nonaktif')+'</td><td>'+
+    '<button type="button" class="small" onclick="editCustomer('+c.id+')">Edit</button>'+
+    '<button type="button" class="small danger" onclick="deleteCustomer('+c.id+')">Hapus</button></td></tr>'
+  ).join('');
 }
 function renderExpenses(){
   const monthExpList=expenses.filter(x=>expBulan(x)===monthNow);
@@ -274,7 +424,10 @@ function renderExpenses(){
   const revTotal=monthPaidList.reduce((a,p)=>a+Number(p.amount),0);
   const remTotal=revTotal-expTotal;
   $('expsummary').innerHTML='<p><small>Bulan <b>'+esc(labelBulan(monthNow))+'</b> — Pemasukan: <b>'+money(revTotal)+'</b> | Terpakai: <b class="badge-due">'+money(expTotal)+'</b> | Sisa: <b class="'+(remTotal>=0?'badge-ok':'badge-due')+'">'+money(remTotal)+'</b></small></p>';
-  $('expenserows').innerHTML=expenses.slice(0,100).map(x=>'<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(x.notes||'-')+'<br><small>Bulan '+esc(expBulan(x)||'-')+'</small></td><td>'+money(x.amount)+'</td><td><button type="button" class="small danger" onclick="deleteExpense('+x.id+')">Hapus</button></td></tr>').join('');
+  $('expenserows').innerHTML=expenses.slice(0,100).map(x=>
+    '<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(x.notes||'-')+'<br><small>Bulan '+esc(expBulan(x)||'-')+'</small></td>'+
+    '<td>'+money(x.amount)+'</td><td><button type="button" class="small danger" onclick="deleteExpense('+x.id+')">Hapus</button></td></tr>'
+  ).join('');
 }
 function render(){
   const monthPaidList=payments.filter(p=>payBulan(p)===monthNow&&isPaid(p));
@@ -283,84 +436,567 @@ function render(){
   const dueList=active.filter(c=>!paidSet.has(Number(c.id)));
   const revTotal=monthPaidList.reduce((a,p)=>a+Number(p.amount),0);
   const expTotal=expenses.filter(x=>expBulan(x)===monthNow).reduce((a,x)=>a+Number(x.amount),0);
-  $('totalcust').textContent=active.length;$('paidcount').textContent=paidSet.size;$('duecount').textContent=dueList.length;
-  $('revenue').textContent=money(revTotal);$('revsub').innerHTML='Terpakai: '+money(expTotal)+' • Sisa: '+money(revTotal-expTotal);
+  $('totalcust').textContent=active.length;
+  $('paidcount').textContent=paidSet.size;
+  $('duecount').textContent=dueList.length;
+  $('revenue').textContent=money(revTotal);
+  $('revsub').innerHTML='Terpakai: '+money(expTotal)+' • Sisa: '+money(revTotal-expTotal);
   const curPkg=$('cpackage').value;
-  $('cpackage').innerHTML='<option value="">Pilih paket</option>'+packages.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+(p.speed?' ('+esc(p.speed)+')':'')+'</option>').join('');
+  $('cpackage').innerHTML='<option value="">Pilih paket</option>'+packages.map(p=>
+    '<option value="'+esc(p.name)+'">'+esc(p.name)+(p.speed?' ('+esc(p.speed)+')':'')+'</option>'
+  ).join('');
   if(curPkg)$('cpackage').value=curPkg;
   const curCust=$('paycustomer').value;
-  $('paycustomer').innerHTML='<option value="">Pilih pelanggan aktif</option>'+active.map(c=>'<option value="'+c.id+'">'+esc(c.name)+' ('+money(c.monthly_fee)+')</option>').join('');
+  $('paycustomer').innerHTML='<option value="">Pilih pelanggan aktif</option>'+active.map(c=>
+    '<option value="'+c.id+'">'+esc(c.name)+' ('+money(c.monthly_fee)+')</option>'
+  ).join('');
   if(curCust)$('paycustomer').value=curCust;
-  renderCustomers();renderExpenses();
-  $('packagerows').innerHTML=packages.map(p=>'<div class="card"><b>'+esc(p.name)+'</b>'+(p.speed?' • <small>'+esc(p.speed)+'</small>':'')+' • '+money(p.monthly_fee)+(p.description?'<br><small>'+esc(p.description)+'</small>':'')+'<br><button type="button" class="small" onclick="editPackage('+p.id+')">Edit</button><button type="button" class="small danger" onclick="deletePackage('+p.id+')">Hapus</button></div>').join('');
+  renderCustomers();
+  renderExpenses();
+  $('packagerows').innerHTML=packages.map(p=>
+    '<div class="card"><b>'+esc(p.name)+'</b>'+(p.speed?' • <small>'+esc(p.speed)+'</small>':'')+' • '+money(p.monthly_fee)+
+    (p.description?'<br><small>'+esc(p.description)+'</small>':'')+
+    '<br><button type="button" class="small" onclick="editPackage('+p.id+')">Edit</button>'+
+    '<button type="button" class="small danger" onclick="deletePackage('+p.id+')">Hapus</button></div>'
+  ).join('');
   $('paymentrows').innerHTML=payments.slice(0,100).map(p=>{
     const stLabel=isPaid(p)?'<span class="badge-ok">Lunas</span>':'<span class="badge-due">Belum Bayar</span>';
-    return '<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+'<br><small>Bulan '+esc(payBulan(p)||'-')+' • '+stLabel+' • '+esc(p.method||'Cash')+'</small></td><td>'+money(p.amount)+'</td><td><button type="button" class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td></tr>';
+    return '<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+
+      '<br><small>Bulan '+esc(payBulan(p)||'-')+' • '+stLabel+' • '+esc(p.method||'Cash')+'</small></td>'+
+      '<td>'+money(p.amount)+'</td><td><button type="button" class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td></tr>';
   }).join('');
   $('dashdue').innerHTML=dueList.length?dueList.map(c=>{
     const pkg=packages.find(p=>p.name===c.package_name);
     const subText=pkg?.speed?esc(pkg.speed):(c.package_name?esc(c.package_name):money(c.monthly_fee||0));
     const isArrears=payments.some(p=>Number(p.customer_id)===Number(c.id)&&!isPaid(p));
-    return '<div class="due-item"><div><div class="due-name">'+esc(c.name)+'</div><div class="due-pkg">'+subText+'</div></div><div class="due-actions"><span class="pill-status '+(isArrears?'pill-tunggakan':'pill-belum')+'">'+(isArrears?'Tunggakan':'Belum Bayar')+'</span><button type="button" class="warn-link" onclick="sendReminderById('+c.id+')">🕒 Kirim Peringatan</button><button type="button" class="doc-btn" onclick="openBillingById('+c.id+')">📄</button></div></div>';
+    return '<div class="due-item"><div><div class="due-name">'+esc(c.name)+'</div><div class="due-pkg">'+subText+'</div></div>'+
+      '<div class="due-actions"><span class="pill-status '+(isArrears?'pill-tunggakan':'pill-belum')+'">'+
+      (isArrears?'Tunggakan':'Belum Bayar')+'</span>'+
+      '<button type="button" class="warn-link" onclick="sendReminderById('+c.id+')">🕒 Kirim Peringatan</button>'+
+      '<button type="button" class="doc-btn" onclick="openBillingById('+c.id+')">📄</button></div></div>';
   }).join(''):'<p class="badge-ok">Semua '+active.length+' pelanggan aktif sudah lunas pada bulan '+esc(labelBulan(monthNow))+'.</p>';
 }
-function resetCustomer(){$('customerform').reset();$('cid').value='';$('csavebtn').textContent='Simpan pelanggan';}
+function resetCustomer(){
+  $('customerform').reset();
+  $('cid').value='';
+  $('csavebtn').textContent='Simpan pelanggan';
+}
 function editCustomer(id){
-  const c=customers.find(x=>Number(x.id)===Number(id));if(!c)return;
-  $('cid').value=c.id;$('cname').value=c.name;$('cphone').value=c.phone||'';$('caddress').value=c.address||'';
-  $('cpackage').value=c.package_name||'';$('cfee').value=c.monthly_fee||0;$('cstatus').value=c.status||'active';
-  $('csavebtn').textContent='Update pelanggan';page('customers');
+  const c=customers.find(x=>Number(x.id)===Number(id));
+  if(!c)return;
+  $('cid').value=c.id;
+  $('cname').value=c.name;
+  $('cphone').value=c.phone||'';
+  $('caddress').value=c.address||'';
+  $('cpackage').value=c.package_name||'';
+  $('cfee').value=c.monthly_fee||0;
+  $('cstatus').value=c.status||'active';
+  $('csavebtn').textContent='Update pelanggan';
+  page('customers');
 }
-function resetPackage(){$('packageform').reset();$('pid').value='';$('psavebtn').textContent='Simpan paket';}
+function resetPackage(){
+  $('packageform').reset();
+  $('pid').value='';
+  $('psavebtn').textContent='Simpan paket';
+}
 function editPackage(id){
-  const p=packages.find(x=>Number(x.id)===Number(id));if(!p)return;
-  $('pid').value=p.id;$('pname').value=p.name;$('pspeed').value=p.speed||'';$('pfee').value=p.monthly_fee||0;$('pdesc').value=p.description||'';
-  $('psavebtn').textContent='Update paket';page('packages');
+  const p=packages.find(x=>Number(x.id)===Number(id));
+  if(!p)return;
+  $('pid').value=p.id;
+  $('pname').value=p.name;
+  $('pspeed').value=p.speed||'';
+  $('pfee').value=p.monthly_fee||0;
+  $('pdesc').value=p.description||'';
+  $('psavebtn').textContent='Update paket';
+  page('packages');
 }
-$('cpackage').addEventListener('change',()=>{const p=packages.find(x=>x.name===$('cpackage').value);if(p)$('cfee').value=p.monthly_fee;});
-$('paycustomer').addEventListener('change',()=>{const c=customers.find(x=>Number(x.id)===Number($('paycustomer').value));if(c&&Number(c.monthly_fee)>0)$('payamount').value=c.monthly_fee;});
-$('paydate').addEventListener('change',()=>{const ym=String($('paydate').value||'').slice(0,7);if(/^\d{4}-\d{2}$/.test(ym)&&$('paymonth').querySelector('option[value="'+ym+'"]'))$('paymonth').value=ym;});
-$('customerform').addEventListener('submit',async e=>{e.preventDefault();const b={id:$('cid').value,name:$('cname').value,phone:$('cphone').value,address:$('caddress').value,package_name:$('cpackage').value,monthly_fee:Number($('cfee').value),status:$('cstatus').value};try{await api('/customers',{method:b.id?'PUT':'POST',body:JSON.stringify(b)});resetCustomer();await refresh();}catch(e){alert(e.message)}});
-$('packageform').addEventListener('submit',async e=>{e.preventDefault();const id=$('pid').value;const b={id,name:$('pname').value,speed:$('pspeed').value,monthly_fee:Number($('pfee').value),description:$('pdesc').value};try{await api('/packages',{method:id?'PUT':'POST',body:JSON.stringify(b)});resetPackage();await refresh();}catch(e){alert(e.message)}});
-$('paymentform').addEventListener('submit',async e=>{e.preventDefault();try{await api('/payments',{method:'POST',body:JSON.stringify({customer_id:Number($('paycustomer').value),amount:Number($('payamount').value),payment_date:$('paydate').value,billing_month:$('paymonth').value||String($('paydate').value||'').slice(0,7),status:$('paystatus').value,method:$('paymethod').value,notes:$('paynote').value})});$('payamount').value='';$('paynote').value='';await refresh();alert('Pembayaran berhasil disimpan');}catch(e){alert(e.message)}});
-$('expenseform').addEventListener('submit',async e=>{e.preventDefault();try{await api('/expenses',{method:'POST',body:JSON.stringify({amount:Number($('expamount').value),expense_date:$('expdate').value,notes:$('expnote').value})});$('expamount').value='';$('expnote').value='';await refresh();alert('Pengeluaran berhasil disimpan');}catch(e){alert(e.message)}});
-async function deleteCustomer(id){if(!confirm('Hapus pelanggan ini?'))return;try{await api('/customers?id='+id,{method:'DELETE'});await refresh()}catch(e){alert(e.message)}}
-async function deletePackage(id){if(!confirm('Hapus paket ini?'))return;try{await api('/packages?id='+id,{method:'DELETE'});await refresh()}catch(e){alert(e.message)}}
-async function deletePayment(id){if(!confirm('Hapus data pembayaran ini?'))return;try{await api('/payments?id='+id,{method:'DELETE'});await refresh()}catch(e){alert(e.message)}}
-async function deleteExpense(id){if(!confirm('Hapus data pengeluaran ini?'))return;try{await api('/expenses?id='+id,{method:'DELETE'});await refresh()}catch(e){alert(e.message)}}
+$('cpackage').addEventListener('change',()=>{
+  const p=packages.find(x=>x.name===$('cpackage').value);
+  if(p)$('cfee').value=p.monthly_fee;
+});
+$('paycustomer').addEventListener('change',()=>{
+  const c=customers.find(x=>Number(x.id)===Number($('paycustomer').value));
+  if(c&&Number(c.monthly_fee)>0)$('payamount').value=c.monthly_fee;
+});
+$('paydate').addEventListener('change',()=>{
+  const ym=String($('paydate').value||'').slice(0,7);
+  if(/^\\d{4}-\\d{2}$/.test(ym)&&$('paymonth').querySelector('option[value="'+ym+'"]'))$('paymonth').value=ym;
+});
+
+$('customerform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const b={id:$('cid').value,name:$('cname').value,phone:$('cphone').value,address:$('caddress').value,package_name:$('cpackage').value,monthly_fee:Number($('cfee').value),status:$('cstatus').value};
+  try{
+    await api('/customers',{method:b.id?'PUT':'POST',body:JSON.stringify(b)});
+    resetCustomer();await refresh();
+  }catch(e){alert(e.message);}
+});
+$('packageform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const id=$('pid').value;
+  const b={id,name:$('pname').value,speed:$('pspeed').value,monthly_fee:Number($('pfee').value),description:$('pdesc').value};
+  try{
+    await api('/packages',{method:id?'PUT':'POST',body:JSON.stringify(b)});
+    resetPackage();await refresh();
+  }catch(e){alert(e.message);}
+});
+$('paymentform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  try{
+    await api('/payments',{method:'POST',body:JSON.stringify({
+      customer_id:Number($('paycustomer').value),
+      amount:Number($('payamount').value),
+      payment_date:$('paydate').value,
+      billing_month:$('paymonth').value||String($('paydate').value||'').slice(0,7),
+      status:$('paystatus').value,
+      method:$('paymethod').value,
+      notes:$('paynote').value
+    })});
+    $('payamount').value='';
+    $('paynote').value='';
+    await refresh();
+    alert('Pembayaran berhasil disimpan');
+  }catch(e){alert(e.message);}
+});
+$('expenseform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  try{
+    await api('/expenses',{method:'POST',body:JSON.stringify({
+      amount:Number($('expamount').value),
+      expense_date:$('expdate').value,
+      notes:$('expnote').value
+    })});
+    $('expamount').value='';
+    $('expnote').value='';
+    await refresh();
+    alert('Pengeluaran berhasil disimpan');
+  }catch(e){alert(e.message);}
+});
+async function deleteCustomer(id){
+  if(!confirm('Hapus pelanggan ini?'))return;
+  try{await api('/customers?id='+id,{method:'DELETE'});await refresh();}
+  catch(e){alert(e.message);}
+}
+async function deletePackage(id){
+  if(!confirm('Hapus paket ini?'))return;
+  try{await api('/packages?id='+id,{method:'DELETE'});await refresh();}
+  catch(e){alert(e.message);}
+}
+async function deletePayment(id){
+  if(!confirm('Hapus data pembayaran ini?'))return;
+  try{await api('/payments?id='+id,{method:'DELETE'});await refresh();}
+  catch(e){alert(e.message);}
+}
+async function deleteExpense(id){
+  if(!confirm('Hapus data pengeluaran ini?'))return;
+  try{await api('/expenses?id='+id,{method:'DELETE'});await refresh();}
+  catch(e){alert(e.message);}
+}
 async function loadArrears(){
   try{
-    const m=$('arrearmonth').value||monthNow;const d=await api('/arrears?month='+encodeURIComponent(m));const list=d.items||[];
-    if(!list.length){$('arrearrows').innerHTML='<p class="badge-ok">Tidak ada tunggakan pada bulan '+esc(labelBulan(m))+' (semua lunas).</p>';return;}
-    const rows=list.map(c=>'<tr><td>'+esc(c.name)+'<br><small>'+money(c.monthly_fee)+'/bln</small></td><td>'+esc(c.package_name||'-')+'</td><td><b>'+Number(c.months_count||1)+' bln</b><br><small class="badge-due">'+esc((c.unpaid_months||[]).join(', '))+'</small></td><td><b class="badge-due">'+money(c.total_due||c.monthly_fee)+'</b></td></tr>').join('');
-    $('arrearrows').innerHTML='<p><small>Total tunggakan: <b class="badge-due">'+money(d.total_arrears||0)+'</b></small></p><div class="wrap"><table><tr><th>Nama</th><th>Paket</th><th>Bulan</th><th>Total</th></tr>'+rows+'</table></div>';
-  }catch(e){$('arrearrows').textContent=e.message}
+    const m=$('arrearmonth').value||monthNow;
+    const d=await api('/arrears?month='+encodeURIComponent(m));
+    const list=d.items||[];
+    if(!list.length){
+      $('arrearrows').innerHTML='<p class="badge-ok">Tidak ada tunggakan pada bulan '+esc(labelBulan(m))+' (semua lunas).</p>';
+      return;
+    }
+    const rows=list.map(c=>
+      '<tr><td>'+esc(c.name)+'<br><small>'+money(c.monthly_fee)+'/bln</small></td>'+
+      '<td>'+esc(c.package_name||'-')+'</td><td><b>'+Number(c.months_count||1)+' bln</b><br>'+
+      '<small class="badge-due">'+esc((c.unpaid_months||[]).join(', '))+'</small></td>'+
+      '<td><b class="badge-due">'+money(c.total_due||c.monthly_fee)+'</b></td></tr>'
+    ).join('');
+    $('arrearrows').innerHTML='<p><small>Total tunggakan: <b class="badge-due">'+money(d.total_arrears||0)+'</b></small></p>'+
+      '<div class="wrap"><table><tr><th>Nama</th><th>Paket</th><th>Bulan</th><th>Total</th></tr>'+rows+'</table></div>';
+  }catch(e){$('arrearrows').textContent=e.message;}
 }
 async function loadReport(){
   try{
-    const m=$('reportmonth').value||monthNow;const d=await api('/report?month='+encodeURIComponent(m));
-    const expTotal=Number(d.expense_total||0);const netTotal=Number(d.net_total!=null?d.net_total:(Number(d.total||0)-expTotal));
-    const expRows=(d.expenses||[]).map(x=>'<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(x.notes||'-')+'</td><td><span class="badge-due">-'+money(x.amount)+'</span></td></tr>').join('');
-    $('reportdata').innerHTML='<h3>Total Lunas ('+esc(labelBulan(m))+'): '+money(d.total)+'</h3><p><small>'+d.count+' lunas • Terpakai: '+money(expTotal)+' • Sisa: '+money(netTotal)+'</small></p><div class="wrap"><table><tr><th>Tanggal</th><th>Nama / Keperluan</th><th>Nominal</th></tr>'+d.items.map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+'</td><td>'+money(p.amount)+'</td></tr>').join('')+expRows+'</table></div>';
-  }catch(e){$('reportdata').textContent=e.message}
+    const m=$('reportmonth').value||monthNow;
+    const d=await api('/report?month='+encodeURIComponent(m));
+    const expTotal=Number(d.expense_total||0);
+    const netTotal=Number(d.net_total!=null?d.net_total:(Number(d.total||0)-expTotal));
+    const expRows=(d.expenses||[]).map(x=>
+      '<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(x.notes||'-')+'</td>'+
+      '<td><span class="badge-due">-'+money(x.amount)+'</span></td></tr>'
+    ).join('');
+    $('reportdata').innerHTML='<h3>Total Lunas ('+esc(labelBulan(m))+'): '+money(d.total)+'</h3>'+
+      '<p><small>'+d.count+' lunas • Terpakai: '+money(expTotal)+' • Sisa: '+money(netTotal)+'</small></p>'+
+      '<div class="wrap"><table><tr><th>Tanggal</th><th>Nama / Keperluan</th><th>Nominal</th></tr>'+
+      (d.items||[]).map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+'</td><td>'+money(p.amount)+'</td></tr>').join('')+
+      expRows+'</table></div>';
+  }catch(e){$('reportdata').textContent=e.message;}
 }
+
+/* ==========================================
+   PEMBUAT GAMBAR TAGIHAN JPG IDNET2021
+========================================== */
+
+function roundedRect(ctx,x,y,w,h,r,fill,stroke){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.stroke();}
+}
+function canvasText(ctx,text,x,y,size,color,weight='normal',align='left'){
+  ctx.font=weight+' '+size+'px Arial';
+  ctx.fillStyle=color;
+  ctx.textAlign=align;
+  ctx.textBaseline='middle';
+  ctx.fillText(String(text),x,y);
+}
+function drawWave(ctx,y,color,amplitude,phase){
+  ctx.beginPath();
+  ctx.moveTo(0,y);
+  ctx.bezierCurveTo(250,y-amplitude,550,y+amplitude,1024,y-15);
+  ctx.lineTo(1024,1536);
+  ctx.lineTo(0,1536);
+  ctx.closePath();
+  ctx.fillStyle=color;
+  ctx.fill();
+}
+function loadInvoiceLogo(){
+  return new Promise(resolve=>{
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=()=>resolve(img);
+    img.onerror=()=>resolve(null);
+    img.src='https://raw.githubusercontent.com/idnet2021/idnet2021-payment/refs/heads/main/file_0000000030a08207894fe9bb284b3744.png';
+  });
+}
+async function createInvoiceImage(data){
+  const canvas=document.createElement('canvas');
+  canvas.width=1024;
+  canvas.height=1536;
+  const ctx=canvas.getContext('2d');
+
+  // Latar belakang
+  const bg=ctx.createLinearGradient(0,0,0,1536);
+  bg.addColorStop(0,'#ffffff');
+  bg.addColorStop(1,'#eaf5ff');
+  ctx.fillStyle=bg;
+  ctx.fillRect(0,0,1024,1536);
+
+  // Header biru
+  const head=ctx.createLinearGradient(0,0,1024,250);
+  head.addColorStop(0,'#063875');
+  head.addColorStop(.55,'#0757bd');
+  head.addColorStop(1,'#0789ec');
+  ctx.fillStyle=head;
+  ctx.fillRect(0,0,1024,250);
+
+  const logo=await loadInvoiceLogo();
+  if(logo){
+    const maxW=520,maxH=150;
+    const ratio=Math.min(maxW/logo.width,maxH/logo.height);
+    const w=logo.width*ratio,h=logo.height*ratio;
+    ctx.drawImage(logo,40,40,w,h);
+  }else{
+    canvasText(ctx,'IDNET2021',55,105,65,'#ffffff','bold');
+  }
+
+  ctx.fillStyle='rgba(255,255,255,.8)';
+  ctx.fillRect(605,45,3,135);
+  canvasText(ctx,'Payment Billing',650,85,43,'#ffffff','bold');
+  canvasText(ctx,'Tagihan Internet Anda',650,140,29,'#ffffff','normal');
+
+  // Gelombang header
+  ctx.beginPath();
+  ctx.moveTo(0,220);
+  ctx.bezierCurveTo(260,265,620,195,1024,225);
+  ctx.lineTo(1024,285);
+  ctx.bezierCurveTo(620,250,260,310,0,275);
+  ctx.closePath();
+  ctx.fillStyle='#08b9f2';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(0,265);
+  ctx.bezierCurveTo(300,305,650,250,1024,270);
+  ctx.lineTo(1024,300);
+  ctx.bezierCurveTo(650,285,300,335,0,300);
+  ctx.closePath();
+  ctx.fillStyle='#d9f3ff';
+  ctx.fill();
+
+  // Panel informasi pelanggan
+  roundedRect(ctx,32,330,960,390,28,'#ffffff','#9cc9ed');
+  const blue=ctx.createLinearGradient(32,330,992,430);
+  blue.addColorStop(0,'#0750b5');
+  blue.addColorStop(1,'#0788ed');
+  roundedRect(ctx,32,330,960,100,28,blue,null);
+  ctx.fillStyle=blue;
+  ctx.fillRect(32,400,960,30);
+  canvasText(ctx,'●',95,380,48,'#ffffff','bold','center');
+  canvasText(ctx,'Informasi Pelanggan',165,380,43,'#ffffff','bold');
+
+  const rows=[
+    ['Nama',data.name],
+    ['Alamat',data.address],
+    ['No. Telp',data.phone||'-']
+  ];
+  const rowY=[485,575,665];
+  rows.forEach((r,i)=>{
+    if(i>0){
+      ctx.beginPath();
+      ctx.moveTo(65,rowY[i]-40);
+      ctx.lineTo(965,rowY[i]-40);
+      ctx.strokeStyle='#dce9f5';
+      ctx.lineWidth=2;
+      ctx.stroke();
+    }
+    canvasText(ctx,r[0],165,rowY[i],36,'#111827','normal');
+    canvasText(ctx,':',375,rowY[i],36,'#111827','bold');
+    ctx.font='bold 35px Arial';
+    ctx.fillStyle='#111827';
+    ctx.textAlign='left';
+    if(i===1){
+      const words=String(r[1]).split(' ');
+      let line='',lines=[];
+      words.forEach(word=>{
+        const test=line?line+' '+word:word;
+        if(ctx.measureText(test).width>540&&line){lines.push(line);line=word;}
+        else line=test;
+      });
+      if(line)lines.push(line);
+      lines.slice(0,2).forEach((v,j)=>canvasText(ctx,v,425,rowY[i]-15+j*43,32,'#111827','normal'));
+    }else{
+      canvasText(ctx,r[1],425,rowY[i],35,'#111827','normal');
+    }
+  });
+
+  // Panel rincian tagihan
+  roundedRect(ctx,32,755,960,300,28,'#ffffff','#9cc9ed');
+  const detail=ctx.createLinearGradient(32,755,992,850);
+  detail.addColorStop(0,'#0750b5');
+  detail.addColorStop(1,'#0788ed');
+  roundedRect(ctx,32,755,960,90,26,detail,null);
+  ctx.fillStyle=detail;
+  ctx.fillRect(32,815,960,30);
+  canvasText(ctx,'▤',95,800,52,'#ffffff','bold','center');
+  canvasText(ctx,'Rincian Tagihan',165,800,43,'#ffffff','bold');
+
+  canvasText(ctx,'Periode Tagihan',165,895,34,'#111827');
+  canvasText(ctx,':',475,895,34,'#111827','bold');
+  canvasText(ctx,data.period,520,895,34,'#111827','bold');
+
+  canvasText(ctx,'Biaya Tagihan',165,965,36,'#111827');
+  canvasText(ctx,':',475,965,36,'#111827','bold');
+  canvasText(ctx,money(data.amount),960,965,38,'#111827','bold','right');
+
+  const totalGrad=ctx.createLinearGradient(32,1000,992,1055);
+  totalGrad.addColorStop(0,'#b9e0ff');
+  totalGrad.addColorStop(1,'#d8edff');
+  roundedRect(ctx,35,1000,954,55,0,totalGrad,null);
+  canvasText(ctx,'Total Tagihan',78,1028,39,'#063875','bold');
+  roundedRect(ctx,600,1005,375,45,14,'#063875',null);
+  canvasText(ctx,money(data.amount),955,1028,38,'#ffffff','bold','right');
+
+  // Jatuh tempo
+  roundedRect(ctx,38,1100,948,175,25,'#ffe5e5','#ef4444');
+  ctx.fillStyle='#dc2626';
+  ctx.beginPath();
+  ctx.arc(145,1187,48,0,Math.PI*2);
+  ctx.strokeStyle='#dc2626';
+  ctx.lineWidth=8;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(145,1150);
+  ctx.lineTo(145,1190);
+  ctx.lineTo(175,1190);
+  ctx.strokeStyle='#dc2626';
+  ctx.lineWidth=8;
+  ctx.lineCap='round';
+  ctx.stroke();
+  ctx.fillStyle='#dc2626';
+  ctx.fillRect(105,1128,10,20);
+  ctx.fillRect(175,1128,10,20);
+  ctx.fillRect(105,1138,80,7);
+  ctx.fillStyle='#dc2626';
+  ctx.fillRect(105,1160,15,12);
+  ctx.fillRect(130,1160,15,12);
+  ctx.fillRect(155,1160,15,12);
+  ctx.fillRect(105,1180,15,12);
+  ctx.fillRect(130,1180,15,12);
+
+  ctx.fillStyle='#dc2626';
+  ctx.fillRect(255,1125,3,125);
+  canvasText(ctx,'Tanggal Jatuh Tempo',310,1150,35,'#111827','bold');
+  canvasText(ctx,formatTanggal(data.due),310,1210,49,'#b91c1c','bold');
+
+  // Footer biru
+  const foot=ctx.createLinearGradient(0,1280,1024,1536);
+  foot.addColorStop(0,'#063875');
+  foot.addColorStop(.6,'#075fc7');
+  foot.addColorStop(1,'#00a8e8');
+  ctx.fillStyle=foot;
+  ctx.fillRect(0,1300,1024,236);
+
+  ctx.beginPath();
+  ctx.moveTo(0,1300);
+  ctx.bezierCurveTo(250,1250,650,1350,1024,1290);
+  ctx.lineTo(1024,1340);
+  ctx.bezierCurveTo(650,1390,250,1300,0,1350);
+  ctx.closePath();
+  ctx.fillStyle='#12c6f2';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(0,1340);
+  ctx.bezierCurveTo(250,1295,650,1380,1024,1330);
+  ctx.lineTo(1024,1370);
+  ctx.bezierCurveTo(650,1415,250,1340,0,1390);
+  ctx.closePath();
+  ctx.fillStyle='#d9f3ff';
+  ctx.fill();
+
+  canvasText(ctx,'Terima kasih telah menggunakan layanan',512,1440,32,'#ffffff','bold','center');
+  canvasText(ctx,'internet dari IDNet 2021',512,1485,32,'#ffffff','bold','center');
+
+  return new Promise((resolve,reject)=>{
+    canvas.toBlob(blob=>{
+      if(!blob){reject(new Error('Gagal membuat gambar JPG.'));return;}
+      resolve({blob,url:URL.createObjectURL(blob)});
+    },'image/jpeg',.95);
+  });
+}
+
+$('invoiceform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const data={
+    name:$('invname').value.trim(),
+    address:$('invaddress').value.trim(),
+    phone:$('invphone').value.trim(),
+    period:$('invperiod').value.trim(),
+    amount:Number($('invamount').value),
+    due:$('invdue').value
+  };
+  if(!data.name||!data.address||!data.period||!data.amount||data.amount<=0||!data.due){
+    alert('Mohon lengkapi semua data wajib.');
+    return;
+  }
+  const btn=$('invoiceform').querySelector('button[type="submit"]');
+  btn.disabled=true;
+  btn.textContent='Sedang membuat JPG...';
+  try{
+    if(invoiceBlob?.url)URL.revokeObjectURL(invoiceBlob.url);
+    invoiceBlob=await createInvoiceImage(data);
+    $('invoiceimage').src=invoiceBlob.url;
+    $('invoicepreview').classList.remove('hidden');
+    $('invoicepreview').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(err){
+    alert(err.message||'Gagal membuat gambar.');
+  }finally{
+    btn.disabled=false;
+    btn.textContent='🎨 Buat Tagihan JPG';
+  }
+});
+
+function downloadInvoice(){
+  if(!invoiceBlob?.url){
+    alert('Buat gambar tagihan terlebih dahulu.');
+    return;
+  }
+  const safeName=($('invname').value.trim()||'pelanggan')
+    .replace(/[^a-z0-9_-]/gi,'_');
+  const a=document.createElement('a');
+  a.href=invoiceBlob.url;
+  a.download='Tagihan_IDNET2021_'+safeName+'.jpg';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+function resetInvoice(){
+  $('invoiceform').reset();
+  $('invdue').value=today;
+  $('invoicepreview').classList.add('hidden');
+  $('invoiceimage').removeAttribute('src');
+  if(invoiceBlob?.url)URL.revokeObjectURL(invoiceBlob.url);
+  invoiceBlob=null;
+}
+
 initialize();
 </script>
 </body>
 </html>`;
 
-function json(data,status=200,headers={}){return new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json;charset=utf-8',...headers}});}
-function b64(bytes){let s='';for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
-function unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
-async function hmac(value,secret){const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return b64(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(value))));}
-async function passwordHash(password,salt){const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:unb64(salt),iterations:100000,hash:'SHA-256'},key,256);return b64(new Uint8Array(bits));}
-async function makePassword(password){const salt=b64(crypto.getRandomValues(new Uint8Array(16)));return salt+'.'+await passwordHash(password,salt);}
-async function verifyPassword(password,stored){const parts=String(stored||'').split('.');if(parts.length!==2)return false;return (await passwordHash(password,parts[0]))===parts[1];}
-function getCookie(req){const all=req.headers.get('Cookie')||'';const item=all.split(';').map(x=>x.trim()).find(x=>x.startsWith('idnet_session='));return item?item.slice('idnet_session='.length):'';}
-function getSecret(env){return env?.AUTH_SECRET || FALLBACK_SECRET;}
-async function createToken(username,secret){const payload=b64(enc.encode(JSON.stringify({username,exp:Date.now()+7*24*60*60*1000})));return payload+'.'+await hmac(payload,secret);}
-async function checkToken(req,secret){try{const token=getCookie(req);if(!token||!secret)return false;const parts=token.split('.');if(parts.length!==2)return false;if(await hmac(parts[0],secret)!==parts[1])return false;const data=JSON.parse(dec.decode(unb64(parts[0])));return !!data.username&&data.exp>Date.now();}catch(e){return false}}
-function monthRange(startYM,endYM){if(!startYM||!endYM||startYM>endYM)return endYM?[endYM]:[];const [sy,sm]=startYM.split('-').map(Number);const [ey,em]=endYM.split('-').map(Number);let y=sy,m=sm,guard=0;const out=[];while((y<ey||(y===ey&&m<=em))&&guard<60){out.push(`${y}-${String(m).padStart(2,'0')}`);m++;if(m>12){m=1;y++;}guard++;}return out;}
+function json(data,status=200,headers={}){
+  return new Response(JSON.stringify(data),{
+    status,
+    headers:{'content-type':'application/json;charset=utf-8',...headers}
+  });
+}
+function b64(bytes){
+  let s='';
+  for(const b of bytes)s+=String.fromCharCode(b);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function unb64(s){
+  s=s.replace(/-/g,'+').replace(/_/g,'/');
+  return Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+}
+async function hmac(value,secret){
+  const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return b64(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(value))));
+}
+async function passwordHash(password,salt){
+  const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({
+    name:'PBKDF2',salt:unb64(salt),iterations:100000,hash:'SHA-256'
+  },key,256);
+  return b64(new Uint8Array(bits));
+}
+async function makePassword(password){
+  const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
+  return salt+'.'+await passwordHash(password,salt);
+}
+async function verifyPassword(password,stored){
+  const parts=String(stored||'').split('.');
+  if(parts.length!==2)return false;
+  return (await passwordHash(password,parts[0]))===parts[1];
+}
+function getCookie(req){
+  const all=req.headers.get('Cookie')||'';
+  const item=all.split(';').map(x=>x.trim()).find(x=>x.startsWith('idnet_session='));
+  return item?item.slice('idnet_session='.length):'';
+}
+function getSecret(env){return env?.AUTH_SECRET||FALLBACK_SECRET;}
+async function createToken(username,secret){
+  const payload=b64(enc.encode(JSON.stringify({
+    username,exp:Date.now()+7*24*60*60*1000
+  })));
+  return payload+'.'+await hmac(payload,secret);
+}
+async function checkToken(req,secret){
+  try{
+    const token=getCookie(req);
+    if(!token||!secret)return false;
+    const parts=token.split('.');
+    if(parts.length!==2)return false;
+    if(await hmac(parts[0],secret)!==parts[1])return false;
+    const data=JSON.parse(dec.decode(unb64(parts[0])));
+    return !!data.username&&data.exp>Date.now();
+  }catch(e){return false;}
+}
+function monthRange(startYM,endYM){
+  if(!startYM||!endYM||startYM>endYM)return endYM?[endYM]:[];
+  const [sy,sm]=startYM.split('-').map(Number);
+  const [ey,em]=endYM.split('-').map(Number);
+  let y=sy,m=sm,guard=0;
+  const out=[];
+  while((y<ey||(y===ey&&m<=em))&&guard<60){
+    out.push(y+'-'+String(m).padStart(2,'0'));
+    m++;
+    if(m>12){m=1;y++;}
+    guard++;
+  }
+  return out;
+}
 
 async function ensureSchema(db){
   await db.batch([
@@ -379,10 +1015,18 @@ async function ensureSchema(db){
 }
 
 async function apiHandler(req,env,url){
-  const path=url.pathname.replace(/^\/api/,'');const method=req.method;const db=env.IDNET_DB || env.DB;const authSecret=getSecret(env);
+  const path=url.pathname.replace(/^\/api/,'');
+  const method=req.method;
+  const db=env.IDNET_DB||env.DB;
+  const authSecret=getSecret(env);
   if(!db)return json({error:'Binding database D1 (IDNET_DB / DB) tidak ditemukan.'},500);
   await ensureSchema(db);
-  if(path==='/status'&&method==='GET'){const row=await db.prepare('SELECT COUNT(*) AS total FROM admins').first();return json({admin_exists:Number(row.total)>0});}
+
+  if(path==='/status'&&method==='GET'){
+    const row=await db.prepare('SELECT COUNT(*) AS total FROM admins').first();
+    return json({admin_exists:Number(row.total)>0});
+  }
+
   if(path==='/setup'&&method==='POST'){
     const b=await req.json();
     if(!env.SETUP_KEY)return json({error:'SETUP_KEY belum diatur di Worker Settings.'},500);
@@ -394,16 +1038,27 @@ async function apiHandler(req,env,url){
     await db.prepare('INSERT INTO admins(username,password_hash) VALUES(?,?)').bind(b.username.trim(),hashed).run();
     return json({ok:true});
   }
+
   if(path==='/login'&&method==='POST'){
     const b=await req.json();
     const admin=await db.prepare('SELECT id,username,password_hash FROM admins WHERE username=?').bind(String(b.username||'').trim()).first();
     if(!admin||!(await verifyPassword(b.password||'',admin.password_hash)))return json({error:'Username atau password salah.'},401);
     const token=await createToken(admin.username,authSecret);
-    return json({ok:true},200,{'set-cookie':'idnet_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'});
+    return json({ok:true},200,{
+      'set-cookie':'idnet_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'
+    });
   }
-  if(path==='/logout'&&method==='POST')return json({ok:true},200,{'set-cookie':'idnet_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'});
-  if(path==='/me'&&method==='GET')return await checkToken(req,authSecret)?json({ok:true}):json({error:'Login diperlukan.'},401);
+
+  if(path==='/logout'&&method==='POST'){
+    return json({ok:true},200,{
+      'set-cookie':'idnet_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'
+    });
+  }
+  if(path==='/me'&&method==='GET'){
+    return await checkToken(req,authSecret)?json({ok:true}):json({error:'Login diperlukan.'},401);
+  }
   if(!await checkToken(req,authSecret))return json({error:'Silakan login kembali.'},401);
+
   if(path==='/data'&&method==='GET'){
     const [c,p,pay,exp]=await Promise.all([
       db.prepare('SELECT * FROM customers ORDER BY name').all(),
@@ -411,90 +1066,169 @@ async function apiHandler(req,env,url){
       db.prepare('SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id ORDER BY payments.id DESC LIMIT 200').all(),
       db.prepare('SELECT * FROM expenses ORDER BY id DESC LIMIT 200').all()
     ]);
-    return json({customers:c.results,packages:p.results,payments:pay.results,expenses:exp.results});
+    return json({
+      customers:c.results,
+      packages:p.results,
+      payments:pay.results,
+      expenses:exp.results
+    });
   }
+
   if(path==='/customers'&&(method==='POST'||method==='PUT')){
-    const b=await req.json();if(!String(b.name||'').trim())return json({error:'Nama pelanggan wajib diisi.'},400);
-    if(method==='PUT'){const id=Number(b.id);if(!id)return json({error:'ID pelanggan tidak valid.'},400);await db.prepare('UPDATE customers SET name=?,phone=?,address=?,package_name=?,monthly_fee=?,status=? WHERE id=?').bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active',id).run();}
-    else{await db.prepare('INSERT INTO customers(name,phone,address,package_name,monthly_fee,status) VALUES(?,?,?,?,?,?)').bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active').run();}
+    const b=await req.json();
+    if(!String(b.name||'').trim())return json({error:'Nama pelanggan wajib diisi.'},400);
+    if(method==='PUT'){
+      const id=Number(b.id);
+      if(!id)return json({error:'ID pelanggan tidak valid.'},400);
+      await db.prepare('UPDATE customers SET name=?,phone=?,address=?,package_name=?,monthly_fee=?,status=? WHERE id=?')
+        .bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active',id).run();
+    }else{
+      await db.prepare('INSERT INTO customers(name,phone,address,package_name,monthly_fee,status) VALUES(?,?,?,?,?,?)')
+        .bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active').run();
+    }
     return json({ok:true});
   }
+
   if(path==='/customers'&&method==='DELETE'){
-    const id=Number(url.searchParams.get('id'));if(!id)return json({error:'ID pelanggan tidak valid.'},400);
+    const id=Number(url.searchParams.get('id'));
+    if(!id)return json({error:'ID pelanggan tidak valid.'},400);
     const used=await db.prepare('SELECT COUNT(*) AS total FROM payments WHERE customer_id=?').bind(id).first();
     if(Number(used.total)>0)return json({error:'Pelanggan memiliki riwayat pembayaran. Ubah status menjadi Nonaktif saja.'},409);
-    await db.prepare('DELETE FROM customers WHERE id=?').bind(id).run();return json({ok:true});
+    await db.prepare('DELETE FROM customers WHERE id=?').bind(id).run();
+    return json({ok:true});
   }
+
   if(path==='/packages'&&(method==='POST'||method==='PUT')){
-    const b=await req.json();if(!String(b.name||'').trim())return json({error:'Nama paket wajib.'},400);
-    if(method==='PUT'){const id=Number(b.id);if(!id)return json({error:'ID paket tidak valid.'},400);await db.prepare('UPDATE packages SET name=?,speed=?,monthly_fee=?,description=? WHERE id=?').bind(b.name.trim(),b.speed||'',Number(b.monthly_fee||0),b.description||'',id).run();}
-    else{await db.prepare('INSERT INTO packages(name,speed,monthly_fee,description) VALUES(?,?,?,?)').bind(b.name.trim(),b.speed||'',Number(b.monthly_fee||0),b.description||'').run();}
+    const b=await req.json();
+    if(!String(b.name||'').trim())return json({error:'Nama paket wajib.'},400);
+    if(method==='PUT'){
+      const id=Number(b.id);
+      if(!id)return json({error:'ID paket tidak valid.'},400);
+      await db.prepare('UPDATE packages SET name=?,speed=?,monthly_fee=?,description=? WHERE id=?')
+        .bind(b.name.trim(),b.speed||'',Number(b.monthly_fee||0),b.description||'',id).run();
+    }else{
+      await db.prepare('INSERT INTO packages(name,speed,monthly_fee,description) VALUES(?,?,?,?)')
+        .bind(b.name.trim(),b.speed||'',Number(b.monthly_fee||0),b.description||'').run();
+    }
     return json({ok:true});
   }
+
   if(path==='/packages'&&method==='DELETE'){
-    const id=Number(url.searchParams.get('id'));if(!id)return json({error:'ID paket tidak valid.'},400);
+    const id=Number(url.searchParams.get('id'));
+    if(!id)return json({error:'ID paket tidak valid.'},400);
     const pkg=await db.prepare('SELECT name FROM packages WHERE id=?').bind(id).first();
-    if(pkg){const used=await db.prepare('SELECT COUNT(*) AS total FROM customers WHERE package_name=?').bind(pkg.name).first();if(Number(used.total)>0)return json({error:'Paket masih digunakan oleh pelanggan.'},409);}
-    await db.prepare('DELETE FROM packages WHERE id=?').bind(id).run();return json({ok:true});
-  }
-  if(path==='/payments'&&method==='POST'){
-    const b=await req.json();if(!b.customer_id||!b.payment_date||Number(b.amount)<=0)return json({error:'Data pembayaran belum lengkap.'},400);
-    const st=b.status==='unpaid'?'unpaid':'paid';const mt=String(b.method||'Cash').trim()||'Cash';
-    const rawMonth=String(b.billing_month||b.payment_date||'').slice(0,7);
-    const billingMonth=/^\d{4}-\d{2}$/.test(rawMonth)?rawMonth:String(b.payment_date).slice(0,7);
-    await db.prepare('INSERT INTO payments(customer_id,amount,payment_date,billing_month,status,method,notes) VALUES(?,?,?,?,?,?,?)').bind(Number(b.customer_id),Number(b.amount),b.payment_date,billingMonth,st,mt,b.notes||'').run();
+    if(pkg){
+      const used=await db.prepare('SELECT COUNT(*) AS total FROM customers WHERE package_name=?').bind(pkg.name).first();
+      if(Number(used.total)>0)return json({error:'Paket masih digunakan oleh pelanggan.'},409);
+    }
+    await db.prepare('DELETE FROM packages WHERE id=?').bind(id).run();
     return json({ok:true});
   }
-  if(path==='/payments'&&method==='DELETE'){const id=Number(url.searchParams.get('id'));if(!id)return json({error:'ID pembayaran tidak valid.'},400);await db.prepare('DELETE FROM payments WHERE id=?').bind(id).run();return json({ok:true});}
-  if(path==='/expenses'&&method==='POST'){const b=await req.json();if(!b.expense_date||Number(b.amount)<=0)return json({error:'Data pengeluaran belum lengkap.'},400);await db.prepare('INSERT INTO expenses(amount,expense_date,notes) VALUES(?,?,?)').bind(Number(b.amount),b.expense_date,String(b.notes||'').trim()).run();return json({ok:true});}
-  if(path==='/expenses'&&method==='DELETE'){const id=Number(url.searchParams.get('id'));if(!id)return json({error:'ID pengeluaran tidak valid.'},400);await db.prepare('DELETE FROM expenses WHERE id=?').bind(id).run();return json({ok:true});}
+
+  if(path==='/payments'&&method==='POST'){
+    const b=await req.json();
+    if(!b.customer_id||!b.payment_date||Number(b.amount)<=0)return json({error:'Data pembayaran belum lengkap.'},400);
+    const st=b.status==='unpaid'?'unpaid':'paid';
+    const mt=String(b.method||'Cash').trim()||'Cash';
+    const rawMonth=String(b.billing_month||b.payment_date||'').slice(0,7);
+    const billingMonth=/^\\d{4}-\\d{2}$/.test(rawMonth)?rawMonth:String(b.payment_date).slice(0,7);
+    await db.prepare('INSERT INTO payments(customer_id,amount,payment_date,billing_month,status,method,notes) VALUES(?,?,?,?,?,?,?)')
+      .bind(Number(b.customer_id),Number(b.amount),b.payment_date,billingMonth,st,mt,b.notes||'').run();
+    return json({ok:true});
+  }
+
+  if(path==='/payments'&&method==='DELETE'){
+    const id=Number(url.searchParams.get('id'));
+    if(!id)return json({error:'ID pembayaran tidak valid.'},400);
+    await db.prepare('DELETE FROM payments WHERE id=?').bind(id).run();
+    return json({ok:true});
+  }
+
+  if(path==='/expenses'&&method==='POST'){
+    const b=await req.json();
+    if(!b.expense_date||Number(b.amount)<=0)return json({error:'Data pengeluaran belum lengkap.'},400);
+    await db.prepare('INSERT INTO expenses(amount,expense_date,notes) VALUES(?,?,?)')
+      .bind(Number(b.amount),b.expense_date,String(b.notes||'').trim()).run();
+    return json({ok:true});
+  }
+
+  if(path==='/expenses'&&method==='DELETE'){
+    const id=Number(url.searchParams.get('id'));
+    if(!id)return json({error:'ID pengeluaran tidak valid.'},400);
+    await db.prepare('DELETE FROM expenses WHERE id=?').bind(id).run();
+    return json({ok:true});
+  }
+
   if(path==='/arrears'&&method==='GET'){
     const rawTarget=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
-    const targetMonth=/^\d{4}-\d{2}$/.test(rawTarget)?rawTarget:new Date().toISOString().slice(0,7);
-    const [custRes,payRes]=await Promise.all([db.prepare("SELECT * FROM customers WHERE status='active' ORDER BY name").all(),db.prepare('SELECT customer_id,payment_date,billing_month,status FROM payments').all()]);
-    const paidByCust=new Map();const minMonthByCust=new Map();
+    const targetMonth=/^\\d{4}-\\d{2}$/.test(rawTarget)?rawTarget:new Date().toISOString().slice(0,7);
+    const [custRes,payRes]=await Promise.all([
+      db.prepare("SELECT * FROM customers WHERE status='active' ORDER BY name").all(),
+      db.prepare('SELECT customer_id,payment_date,billing_month,status FROM payments').all()
+    ]);
+    const paidByCust=new Map();
+    const minMonthByCust=new Map();
     for(const p of (payRes.results||[])){
-      const m=/^\d{4}-\d{2}$/.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
-      if(!/^\d{4}-\d{2}$/.test(m))continue;
+      const m=/^\\d{4}-\\d{2}$/.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
+      if(!/^\\d{4}-\\d{2}$/.test(m))continue;
       const cid=Number(p.customer_id);
       if(!minMonthByCust.has(cid)||m<minMonthByCust.get(cid))minMonthByCust.set(cid,m);
-      if((p.status||'paid')!=='unpaid'){if(!paidByCust.has(cid))paidByCust.set(cid,new Set());paidByCust.get(cid).add(m);}
+      if((p.status||'paid')!=='unpaid'){
+        if(!paidByCust.has(cid))paidByCust.set(cid,new Set());
+        paidByCust.get(cid).add(m);
+      }
     }
-    const items=[];let totalArrears=0;
+    const items=[];
+    let totalArrears=0;
     for(const c of (custRes.results||[])){
-      const cid=Number(c.id);const months=monthRange(minMonthByCust.get(cid)||targetMonth,targetMonth);
-      const paidSet=paidByCust.get(cid)||new Set();const unpaidMonths=months.filter(m=>!paidSet.has(m));
-      if(unpaidMonths.length>0){const totalDue=unpaidMonths.length*Number(c.monthly_fee||0);totalArrears+=totalDue;items.push({...c,unpaid_months:unpaidMonths,months_count:unpaidMonths.length,total_due:totalDue});}
+      const cid=Number(c.id);
+      const months=monthRange(minMonthByCust.get(cid)||targetMonth,targetMonth);
+      const paidSet=paidByCust.get(cid)||new Set();
+      const unpaidMonths=months.filter(m=>!paidSet.has(m));
+      if(unpaidMonths.length>0){
+        const totalDue=unpaidMonths.length*Number(c.monthly_fee||0);
+        totalArrears+=totalDue;
+        items.push({...c,unpaid_months:unpaidMonths,months_count:unpaidMonths.length,total_due:totalDue});
+      }
     }
     return json({items,total_arrears:totalArrears});
   }
+
   if(path==='/report'&&method==='GET'){
     const rawMonth=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
-    const month=/^\d{4}-\d{2}$/.test(rawMonth)?rawMonth:new Date().toISOString().slice(0,7);
+    const month=/^\\d{4}-\\d{2}$/.test(rawMonth)?rawMonth:new Date().toISOString().slice(0,7);
     const [d,expRes]=await Promise.all([
       db.prepare("SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id WHERE COALESCE(NULLIF(payments.billing_month,''),substr(payments.payment_date,1,7))=? AND COALESCE(payments.status,'paid')!='unpaid' ORDER BY payments.payment_date DESC").bind(month).all(),
       db.prepare('SELECT * FROM expenses WHERE substr(expense_date,1,7)=? ORDER BY expense_date DESC, id DESC').bind(month).all()
     ]);
     const total=d.results.reduce((sum,p)=>sum+Number(p.amount),0);
     const expenseTotal=(expRes.results||[]).reduce((sum,x)=>sum+Number(x.amount),0);
-    return json({items:d.results,expenses:expRes.results||[],total,expense_total:expenseTotal,net_total:total-expenseTotal,count:d.results.length});
+    return json({
+      items:d.results,
+      expenses:expRes.results||[],
+      total,
+      expense_total:expenseTotal,
+      net_total:total-expenseTotal,
+      count:d.results.length
+    });
   }
+
   return json({error:'Alamat API tidak ditemukan.'},404);
 }
 
 export default {
-  async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) {
-      try { return await apiHandler(request, env, url); }
-      catch (e) { return json({ error: String(e?.message || e) }, 500); }
+  async fetch(request,env,ctx){
+    const url=new URL(request.url);
+    if(url.pathname.startsWith('/api/')){
+      try{return await apiHandler(request,env,url);}
+      catch(e){return json({error:String(e?.message||e)},500);}
     }
-    return new Response(html, {
-      headers: {
-        "content-type": "text/html; charset=UTF-8",
-        "x-content-type-options": "nosniff",
-        "referrer-policy": "same-origin",
-        "content-security-policy": "default-src 'self'; img-src 'self' https://raw.githubusercontent.com data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+    return new Response(html,{
+      headers:{
+        'content-type':'text/html; charset=UTF-8',
+        'x-content-type-options':'nosniff',
+        'referrer-policy':'same-origin',
+        'content-security-policy':"default-src 'self'; img-src 'self' https://raw.githubusercontent.com data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
       }
     });
   }
