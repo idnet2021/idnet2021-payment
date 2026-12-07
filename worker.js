@@ -417,7 +417,7 @@ async function copyInvText(){
 }
 async function shareInvWA(){
   if(!currentInvData)return;
-  const text=`Halo ${currentInvData.name}, berikut ${currentInvData.paid?'bukti pembayaran':'invoice tagihan'} internet IDNET2021 periode ${currentInvData.period} sebesar ${money(currentInvData.amount)}.`;
+  const text='Halo '+currentInvData.name+', berikut '+(currentInvData.paid?'bukti pembayaran':'invoice tagihan')+' internet IDNET2021 periode '+currentInvData.period+' sebesar '+money(currentInvData.amount)+'.';
   if(navigator.canShare){
     $('invcanvas').toBlob(async blob=>{
       const file=new File([blob],'invoice.png',{type:'image/png'});
