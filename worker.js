@@ -73,6 +73,37 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 .preview-box{margin-top:18px;background:#f1f5f9;padding:10px;border-radius:12px}
 .preview-box img{width:100%;height:auto;display:block;border-radius:8px}
 .preview-title{font-weight:800;margin:5px 0 10px}
+
+/* TOMBOL MATA PASSWORD */
+.password-wrap{
+  position:relative;
+  display:block;
+  width:100%;
+}
+.password-wrap input{
+  width:100%;
+  padding-right:52px;
+}
+.password-toggle{
+  position:absolute;
+  right:7px;
+  top:50%;
+  transform:translateY(-50%);
+  width:38px;
+  height:34px;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:#334155;
+  font-size:19px;
+  cursor:pointer;
+}
+.password-toggle:hover{
+  background:#e2e8f0;
+}
+
 @media(max-width:480px){
  .invoice-actions{grid-template-columns:1fr}
  .brand-logo{max-width:175px;height:46px}
@@ -919,6 +950,33 @@ function resetInvoice(){
   if(invoiceBlob?.url)URL.revokeObjectURL(invoiceBlob.url);
   invoiceBlob=null;
 }
+
+/* TOMBOL MATA UNTUK SEMUA KOLOM PASSWORD */
+document.querySelectorAll('input[type="password"]').forEach(input=>{
+  const wrapper=document.createElement('div');
+  wrapper.className='password-wrap';
+
+  input.parentNode.insertBefore(wrapper,input);
+  wrapper.appendChild(input);
+
+  const toggle=document.createElement('button');
+  toggle.type='button';
+  toggle.className='password-toggle';
+  toggle.textContent='👁';
+  toggle.setAttribute('aria-label','Tampilkan password');
+
+  toggle.addEventListener('click',()=>{
+    const tampil=input.type==='password';
+    input.type=tampil?'text':'password';
+    toggle.textContent=tampil?'🙈':'👁';
+    toggle.setAttribute(
+      'aria-label',
+      tampil?'Sembunyikan password':'Tampilkan password'
+    );
+  });
+
+  wrapper.appendChild(toggle);
+});
 
 initialize();
 </script>
