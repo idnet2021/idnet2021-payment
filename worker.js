@@ -499,7 +499,7 @@ function render(){
   $('dashdue').innerHTML=dueList.length?dueList.map(c=>{
     const pkg=packages.find(p=>p.name===c.package_name);
     const subText=pkg?.speed?esc(pkg.speed):(c.package_name?esc(c.package_name):money(c.monthly_fee||0));
-    const isArrears=payments.some(p=>Number(p.customer_id)===Number(c.id)&&!isPaid(p));
+    const isArrears=payments.some(p=>Number(p.customer_id)===Number(c.id)&&!isPaid(p)&&!paidSet.has(Number(c.id)));
     return '<div class="due-item"><div><div class="due-name">'+esc(c.name)+'</div><div class="due-pkg">'+subText+'</div></div>'+
       '<div class="due-actions"><span class="pill-status '+(isArrears?'pill-tunggakan':'pill-belum')+'">'+
       (isArrears?'Tunggakan':'Belum Bayar')+'</span>'+
@@ -682,16 +682,6 @@ function canvasText(ctx,text,x,y,size,color,weight='normal',align='left'){
   ctx.textBaseline='middle';
   ctx.fillText(String(text),x,y);
 }
-function drawWave(ctx,y,color,amplitude,phase){
-  ctx.beginPath();
-  ctx.moveTo(0,y);
-  ctx.bezierCurveTo(250,y-amplitude,550,y+amplitude,1024,y-15);
-  ctx.lineTo(1024,1536);
-  ctx.lineTo(0,1536);
-  ctx.closePath();
-  ctx.fillStyle=color;
-  ctx.fill();
-}
 function loadInvoiceLogo(){
   return new Promise(resolve=>{
     const img=new Image();
@@ -707,14 +697,12 @@ async function createInvoiceImage(data){
   canvas.height=1536;
   const ctx=canvas.getContext('2d');
 
-  // Latar belakang
   const bg=ctx.createLinearGradient(0,0,0,1536);
   bg.addColorStop(0,'#ffffff');
   bg.addColorStop(1,'#eaf5ff');
   ctx.fillStyle=bg;
   ctx.fillRect(0,0,1024,1536);
 
-  // Header biru
   const head=ctx.createLinearGradient(0,0,1024,250);
   head.addColorStop(0,'#063875');
   head.addColorStop(.55,'#0757bd');
@@ -737,7 +725,6 @@ async function createInvoiceImage(data){
   canvasText(ctx,'Payment Billing',650,85,43,'#ffffff','bold');
   canvasText(ctx,'Tagihan Internet Anda',650,140,29,'#ffffff','normal');
 
-  // Gelombang header
   ctx.beginPath();
   ctx.moveTo(0,220);
   ctx.bezierCurveTo(260,265,620,195,1024,225);
@@ -755,7 +742,6 @@ async function createInvoiceImage(data){
   ctx.fillStyle='#d9f3ff';
   ctx.fill();
 
-  // Panel informasi pelanggan
   roundedRect(ctx,32,330,960,390,28,'#ffffff','#9cc9ed');
   const blue=ctx.createLinearGradient(32,330,992,430);
   blue.addColorStop(0,'#0750b5');
@@ -801,7 +787,6 @@ async function createInvoiceImage(data){
     }
   });
 
-  // Panel rincian tagihan
   roundedRect(ctx,32,755,960,300,28,'#ffffff','#9cc9ed');
   const detail=ctx.createLinearGradient(32,755,992,850);
   detail.addColorStop(0,'#0750b5');
@@ -828,7 +813,6 @@ async function createInvoiceImage(data){
   roundedRect(ctx,600,1005,375,45,14,'#063875',null);
   canvasText(ctx,money(data.amount),955,1028,38,'#ffffff','bold','right');
 
-  // Jatuh tempo
   roundedRect(ctx,38,1100,948,175,25,'#ffe5e5','#ef4444');
   ctx.fillStyle='#dc2626';
   ctx.beginPath();
@@ -860,7 +844,6 @@ async function createInvoiceImage(data){
   canvasText(ctx,'Tanggal Jatuh Tempo',310,1150,35,'#111827','bold');
   canvasText(ctx,formatTanggal(data.due),310,1210,49,'#b91c1c','bold');
 
-  // Footer biru
   const foot=ctx.createLinearGradient(0,1280,1024,1536);
   foot.addColorStop(0,'#063875');
   foot.addColorStop(.6,'#075fc7');
@@ -1189,7 +1172,7 @@ async function apiHandler(req,env,url){
     const st=b.status==='unpaid'?'unpaid':'paid';
     const mt=String(b.method||'Cash').trim()||'Cash';
     const rawMonth=String(b.billing_month||b.payment_date||'').slice(0,7);
-    const billingMonth=/^\\d{4}-\\d{2}$/.test(rawMonth)?rawMonth:String(b.payment_date).slice(0,7);
+    const billingMonth=/^\d{4}-\d{2}$/.test(rawMonth)?rawMonth:String(b.payment_date).slice(0,7);
     await db.prepare('INSERT INTO payments(customer_id,amount,payment_date,billing_month,status,method,notes) VALUES(?,?,?,?,?,?,?)')
       .bind(Number(b.customer_id),Number(b.amount),b.payment_date,billingMonth,st,mt,b.notes||'').run();
     return json({ok:true});
@@ -1219,42 +1202,63 @@ async function apiHandler(req,env,url){
 
   if(path==='/arrears'&&method==='GET'){
     const rawTarget=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
-    const targetMonth=/^\\d{4}-\\d{2}$/.test(rawTarget)?rawTarget:new Date().toISOString().slice(0,7);
+    const targetMonth=/^\d{4}-\d{2}$/.test(rawTarget)?rawTarget:new Date().toISOString().slice(0,7);
     const [custRes,payRes]=await Promise.all([
       db.prepare("SELECT * FROM customers WHERE status='active' ORDER BY name").all(),
       db.prepare('SELECT customer_id,payment_date,billing_month,status FROM payments').all()
     ]);
+
     const paidByCust=new Map();
     const minMonthByCust=new Map();
+
     for(const p of (payRes.results||[])){
-      const m=/^\\d{4}-\\d{2}$/.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
-      if(!/^\\d{4}-\\d{2}$/.test(m))continue;
+      const m=/^\d{4}-\d{2}$/.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
+      if(!/^\d{4}-\d{2}$/.test(m))continue;
       const cid=Number(p.customer_id);
-      if(!minMonthByCust.has(cid)||m<minMonthByCust.get(cid))minMonthByCust.set(cid,m);
+
+      // Mulai rantai tagihan dari bulan catatan paling awal pelanggan tersebut
+      if(!minMonthByCust.has(cid)||m<minMonthByCust.get(cid)){
+        minMonthByCust.set(cid,m);
+      }
+
+      // Bulan yang sudah dibayar lunas (status bukan 'unpaid') masuk paidSet
       if((p.status||'paid')!=='unpaid'){
         if(!paidByCust.has(cid))paidByCust.set(cid,new Set());
         paidByCust.get(cid).add(m);
       }
     }
+
     const items=[];
     let totalArrears=0;
+
     for(const c of (custRes.results||[])){
       const cid=Number(c.id);
-      const months=monthRange(minMonthByCust.get(cid)||targetMonth,targetMonth);
+      const startMonth=minMonthByCust.get(cid)||targetMonth;
+      const months=monthRange(startMonth,targetMonth);
       const paidSet=paidByCust.get(cid)||new Set();
+
+      // Setiap bulan dari startMonth s.d. targetMonth yang belum lunas terakumulasi;
+      // begitu bulan tertentu dibayar lunas, bulan tersebut otomatis hilang dari daftar.
       const unpaidMonths=months.filter(m=>!paidSet.has(m));
+
       if(unpaidMonths.length>0){
         const totalDue=unpaidMonths.length*Number(c.monthly_fee||0);
         totalArrears+=totalDue;
-        items.push({...c,unpaid_months:unpaidMonths,months_count:unpaidMonths.length,total_due:totalDue});
+        items.push({
+          ...c,
+          unpaid_months:unpaidMonths,
+          months_count:unpaidMonths.length,
+          total_due:totalDue
+        });
       }
     }
+
     return json({items,total_arrears:totalArrears});
   }
 
   if(path==='/report'&&method==='GET'){
     const rawMonth=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
-    const month=/^\\d{4}-\\d{2}$/.test(rawMonth)?rawMonth:new Date().toISOString().slice(0,7);
+    const month=/^\d{4}-\d{2}$/.test(rawMonth)?rawMonth:new Date().toISOString().slice(0,7);
     const [d,expRes]=await Promise.all([
       db.prepare("SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id WHERE COALESCE(NULLIF(payments.billing_month,''),substr(payments.payment_date,1,7))=? AND COALESCE(payments.status,'paid')!='unpaid' ORDER BY payments.payment_date DESC").bind(month).all(),
       db.prepare('SELECT * FROM expenses WHERE substr(expense_date,1,7)=? ORDER BY expense_date DESC, id DESC').bind(month).all()
