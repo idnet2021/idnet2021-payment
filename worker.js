@@ -267,15 +267,14 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
           </div>
         </div>
 
-        <div class="grid">
-          <div>
-            <label>Status pembayaran</label>
-            <select id="invstatus">
-              <option value="LUNAS">LUNAS</option>
-              <option value="BELUM BAYAR">BELUM BAYAR</option>
-              <option value="TUNGGAKAN">TUNGGAKAN</option>
-            </select>
-          </div>
+        <label>Status pembayaran</label>
+        <select id="invstatus" onchange="syncInvoiceStatusUI()">
+          <option value="LUNAS">LUNAS</option>
+          <option value="BELUM BAYAR">BELUM BAYAR</option>
+          <option value="TUNGGAKAN">TUNGGAKAN</option>
+        </select>
+
+        <div id="invpaidfields" class="grid">
           <div>
             <label>Metode pembayaran</label>
             <select id="invmethod">
@@ -285,17 +284,15 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
               <option value="E-WALLET">E-WALLET</option>
             </select>
           </div>
-        </div>
-
-        <div class="grid">
           <div>
             <label>Tanggal pembayaran</label>
             <input id="invpaydate" type="date">
           </div>
-          <div>
-            <label>Tanggal jatuh tempo</label>
-            <input id="invdue" type="date" required>
-          </div>
+        </div>
+
+        <div id="invduefield">
+          <label>Tanggal jatuh tempo</label>
+          <input id="invdue" type="date" required>
         </div>
 
         <div class="invoice-actions">
@@ -441,6 +438,14 @@ function openInvoiceForCustomer(id){
   $('invcustomer').value=String(id);
   fillInvoiceFromCustomer();
 }
+function syncInvoiceStatusUI(){
+  const isLunas=String($('invstatus').value||'').toUpperCase()==='LUNAS';
+  $('invpaidfields').classList.toggle('hidden',!isLunas);
+  $('invduefield').classList.toggle('hidden',isLunas);
+  $('invdue').required=!isLunas;
+}
+syncInvoiceStatusUI();
+
 function fillInvoiceFromCustomer(){
   const id=Number($('invcustomer').value);
   if(!id)return;
@@ -458,6 +463,7 @@ function fillInvoiceFromCustomer(){
   }else{
     $('invstatus').value='BELUM BAYAR';
   }
+  syncInvoiceStatusUI();
 }
 async function refresh(){
   const d=await api('/data');
@@ -909,30 +915,55 @@ async function createInvoiceImage(data){
   roundedRect(ctx,600,981,375,46,14,'#063875',null);
   canvasText(ctx,money(data.amount),955,1004,37,'#ffffff','bold','right');
 
-  // Kartu 3: Status Pembayaran
   const isLunas=String(data.status||'').toUpperCase()==='LUNAS';
-  const stBg=isLunas?'#e8f8ec':'#fff1f2';
-  const stBorder=isLunas?'#16a34a':'#ef4444';
-  const stTitleColor=isLunas?'#15803d':'#b91c1c';
-  const stPillGrad=ctx.createLinearGradient(70,1105,954,1215);
+
   if(isLunas){
+    // Kartu 3: Status Pembayaran LUNAS
+    const stPillGrad=ctx.createLinearGradient(70,1105,954,1215);
     stPillGrad.addColorStop(0,'#15803d');
     stPillGrad.addColorStop(1,'#22c55e');
+    roundedRect(ctx,32,1055,960,235,26,'#e8f8ec','#16a34a');
+    canvasText(ctx,'Status Pembayaran',512,1088,34,'#15803d','bold','center');
+    roundedRect(ctx,72,1112,880,104,24,stPillGrad,null);
+    canvasText(ctx,'LUNAS',512,1166,76,'#ffffff','bold','center');
+    canvasText(ctx,'Tanggal Pembayaran : '+formatTanggal(data.payDate||today),512,1252,32,'#111827','bold','center');
+
+    // Kartu 4: Metode Pembayaran (hanya saat LUNAS)
+    roundedRect(ctx,32,1305,960,145,24,'#fff1f2','#ef4444');
+    canvasText(ctx,'Metode Pembayaran',512,1336,33,'#0f294a','bold','center');
+    roundedRect(ctx,255,1362,514,68,24,'#063875',null);
+    canvasText(ctx,String(data.method||'CASH').toUpperCase(),512,1397,42,'#ffffff','bold','center');
   }else{
+    // Kartu 3: Status BELUM BAYAR / TUNGGAKAN
+    const stPillGrad=ctx.createLinearGradient(70,1105,954,1215);
     stPillGrad.addColorStop(0,'#b91c1c');
     stPillGrad.addColorStop(1,'#ef4444');
-  }
-  roundedRect(ctx,32,1055,960,235,26,stBg,stBorder);
-  canvasText(ctx,'Status Pembayaran',512,1088,34,stTitleColor,'bold','center');
-  roundedRect(ctx,72,1112,880,104,24,stPillGrad,null);
-  canvasText(ctx,data.status||'LUNAS',512,1166,76,'#ffffff','bold','center');
-  canvasText(ctx,'Tanggal Pembayaran : '+formatTanggal(data.payDate||data.due),512,1252,32,'#111827','bold','center');
+    roundedRect(ctx,32,1055,960,215,26,'#fff1f2','#ef4444');
+    canvasText(ctx,'Status Pembayaran',512,1088,34,'#b91c1c','bold','center');
+    roundedRect(ctx,72,1112,880,104,24,stPillGrad,null);
+    canvasText(ctx,String(data.status||'BELUM BAYAR').toUpperCase(),512,1166,68,'#ffffff','bold','center');
+    canvasText(ctx,'Periode Tagihan : '+data.period,512,1242,30,'#111827','bold','center');
 
-  // Kartu 4: Metode Pembayaran
-  roundedRect(ctx,32,1305,960,145,24,'#fff1f2','#ef4444');
-  canvasText(ctx,'Metode Pembayaran',512,1336,33,'#0f294a','bold','center');
-  roundedRect(ctx,255,1362,514,68,24,'#063875',null);
-  canvasText(ctx,String(data.method||'CASH').toUpperCase(),512,1397,42,'#ffffff','bold','center');
+    // Kartu 4: Tanggal Jatuh Tempo (tanpa metode pembayaran)
+    roundedRect(ctx,38,1290,948,165,25,'#ffe5e5','#ef4444');
+    ctx.beginPath();
+    ctx.arc(145,1372,46,0,Math.PI*2);
+    ctx.strokeStyle='#dc2626';
+    ctx.lineWidth=8;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(145,1337);
+    ctx.lineTo(145,1375);
+    ctx.lineTo(173,1375);
+    ctx.strokeStyle='#dc2626';
+    ctx.lineWidth=8;
+    ctx.lineCap='round';
+    ctx.stroke();
+    ctx.fillStyle='#dc2626';
+    ctx.fillRect(255,1315,3,115);
+    canvasText(ctx,'Tanggal Jatuh Tempo',305,1340,34,'#111827','bold');
+    canvasText(ctx,formatTanggal(data.due),305,1398,46,'#b91c1c','bold');
+  }
 
   // Footer wave & teks
   const foot=ctx.createLinearGradient(0,1450,1024,1680);
@@ -973,18 +1004,20 @@ async function createInvoiceImage(data){
 
 $('invoiceform').addEventListener('submit',async e=>{
   e.preventDefault();
+  const statusVal=$('invstatus').value;
+  const isLunas=String(statusVal||'').toUpperCase()==='LUNAS';
   const data={
     name:$('invname').value.trim(),
     address:$('invaddress').value.trim(),
     phone:$('invphone').value.trim(),
     period:$('invperiod').value.trim(),
     amount:Number($('invamount').value),
-    status:$('invstatus').value,
-    method:$('invmethod').value,
+    status:statusVal,
+    method:isLunas?$('invmethod').value:'',
     payDate:$('invpaydate').value,
     due:$('invdue').value
   };
-  if(!data.name||!data.address||!data.period||!data.amount||data.amount<=0||!data.due){
+  if(!data.name||!data.address||!data.period||!data.amount||data.amount<=0||(!isLunas&&!data.due)){
     alert('Mohon lengkapi semua data wajib.');
     return;
   }
@@ -1024,14 +1057,17 @@ function sendInvoiceWA(){
   const period=$('invperiod').value.trim()||'-';
   const amount=money(Number($('invamount').value||0));
   const status=$('invstatus').value||'LUNAS';
-  const due=formatTanggal($('invdue').value);
+  const isLunas=String(status).toUpperCase()==='LUNAS';
+  const infoBaris=isLunas
+    ?('• Tanggal Bayar: '+formatTanggal($('invpaydate').value)+'\\n• Metode: '+($('invmethod').value||'CASH'))
+    :('• Jatuh Tempo: '+formatTanggal($('invdue').value));
   const phone=String($('invphone').value||'').replace(/\\D/g,'').replace(/^0/,'62');
   const text=encodeURIComponent(
     'Halo '+name+', berikut informasi tagihan internet IDNET2021:\\n'+
     '• Periode: '+period+'\\n'+
     '• Total: '+amount+'\\n'+
     '• Status: '+status+'\\n'+
-    '• Jatuh Tempo: '+due
+    infoBaris
   );
   if(phone)window.open('https://wa.me/'+phone+'?text='+text,'_blank','noopener');
   else window.open('https://wa.me/?text='+text,'_blank','noopener');
@@ -1043,6 +1079,7 @@ function resetInvoice(){
   $('invperiod').value=NAMA_BULAN[new Date().getMonth()]+' '+new Date().getFullYear();
   $('invstatus').value='LUNAS';
   $('invmethod').value='CASH';
+  syncInvoiceStatusUI();
   $('invoicepreview').classList.add('hidden');
   $('invoiceimage').removeAttribute('src');
   if(invoiceBlob?.url)URL.revokeObjectURL(invoiceBlob.url);
