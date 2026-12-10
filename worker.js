@@ -259,7 +259,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <div class="grid">
           <div>
             <label>Periode tagihan</label>
-            <input id="invperiod" placeholder="Contoh: Desember 2026" required>
+            <select id="invperiod" required></select>
           </div>
           <div>
             <label>Biaya tagihan (Rupiah)</label>
@@ -338,7 +338,6 @@ $('arrearmonth').value=monthNow;
 $('reportmonth').value=monthNow;
 $('invdue').value=today;
 $('invpaydate').value=today;
-$('invperiod').value=NAMA_BULAN[new Date().getMonth()]+' '+new Date().getFullYear();
 
 function labelBulan(ym){
   if(!/^\\d{4}-\\d{2}$/.test(ym||''))return ym||'-';
@@ -364,7 +363,21 @@ function isiPilihanBulan(){
   $('paymonth').innerHTML=opts.join('');
   $('paymonth').value=monthNow;
 }
+function isiPilihanPeriodeInvoice(){
+  const [y0,m0]=monthNow.split('-').map(Number);
+  const opts=[];
+  for(let offset=-12;offset<=6;offset++){
+    let y=y0,m=m0+offset;
+    while(m<1){m+=12;y--;}
+    while(m>12){m-=12;y++;}
+    const label=NAMA_BULAN[m-1]+' '+y;
+    opts.push('<option value="'+esc(label)+'">'+esc(label)+'</option>');
+  }
+  $('invperiod').innerHTML=opts.join('');
+  $('invperiod').value=NAMA_BULAN[new Date().getMonth()]+' '+new Date().getFullYear();
+}
 isiPilihanBulan();
+isiPilihanPeriodeInvoice();
 const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isPaid=p=>(p.status||'paid')!=='unpaid';
@@ -824,7 +837,6 @@ async function createInvoiceImage(data){
   ctx.fillStyle=bg;
   ctx.fillRect(0,0,1024,canvasH);
 
-  // Header
   const head=ctx.createLinearGradient(0,0,1024,250);
   head.addColorStop(0,'#063875');
   head.addColorStop(.55,'#0757bd');
@@ -847,7 +859,6 @@ async function createInvoiceImage(data){
   canvasText(ctx,'Payment Billing',650,85,43,'#ffffff','bold');
   canvasText(ctx,'Tagihan Internet Anda',650,140,29,'#ffffff','normal');
 
-  // Wave atas
   ctx.beginPath();
   ctx.moveTo(0,220);
   ctx.bezierCurveTo(260,265,620,195,1024,225);
@@ -866,7 +877,6 @@ async function createInvoiceImage(data){
   ctx.fillStyle='#d9f3ff';
   ctx.fill();
 
-  // Kartu 1: Informasi Pelanggan
   roundedRect(ctx,32,330,960,380,28,'#ffffff','#9cc9ed');
   const blue=ctx.createLinearGradient(32,330,992,430);
   blue.addColorStop(0,'#0750b5');
@@ -910,7 +920,6 @@ async function createInvoiceImage(data){
     }
   });
 
-  // Kartu 2: Rincian Tagihan
   roundedRect(ctx,32,740,960,295,28,'#ffffff','#9cc9ed');
   const detail=ctx.createLinearGradient(32,740,992,835);
   detail.addColorStop(0,'#0750b5');
@@ -938,7 +947,6 @@ async function createInvoiceImage(data){
   canvasText(ctx,money(data.amount),955,1004,37,'#ffffff','bold','right');
 
   if(isLunas){
-    // Kartu 3: Status Pembayaran LUNAS
     const stPillGrad=ctx.createLinearGradient(70,1105,954,1215);
     stPillGrad.addColorStop(0,'#15803d');
     stPillGrad.addColorStop(1,'#22c55e');
@@ -948,13 +956,11 @@ async function createInvoiceImage(data){
     canvasText(ctx,'LUNAS',512,1166,76,'#ffffff','bold','center');
     canvasText(ctx,'Tanggal Pembayaran : '+formatTanggal(data.payDate||today),512,1252,32,'#111827','bold','center');
 
-    // Kartu 4: Metode Pembayaran (hanya saat LUNAS)
     roundedRect(ctx,32,1305,960,145,24,'#fff1f2','#ef4444');
     canvasText(ctx,'Metode Pembayaran',512,1336,33,'#0f294a','bold','center');
     roundedRect(ctx,255,1362,514,68,24,'#063875',null);
     canvasText(ctx,String(data.method||'CASH').toUpperCase(),512,1397,42,'#ffffff','bold','center');
   }else{
-    // Kartu 3: Status BELUM BAYAR / TUNGGAKAN (tanpa tanggal pembayaran & tanpa metode)
     const stPillGrad=ctx.createLinearGradient(70,1095,954,1205);
     stPillGrad.addColorStop(0,'#b91c1c');
     stPillGrad.addColorStop(1,'#ef4444');
@@ -963,7 +969,6 @@ async function createInvoiceImage(data){
     roundedRect(ctx,72,1112,880,104,24,stPillGrad,null);
     canvasText(ctx,String(data.status||'BELUM BAYAR').toUpperCase(),512,1166,68,'#ffffff','bold','center');
 
-    // Kartu 4: Ikon Jam + Tanggal Jatuh Tempo (tanpa metode pembayaran)
     roundedRect(ctx,32,1260,960,175,25,'#ffe5e5','#ef4444');
     drawClockIcon(ctx,135,1348,48,'#dc2626');
     ctx.fillStyle='#dc2626';
@@ -972,7 +977,6 @@ async function createInvoiceImage(data){
     canvasText(ctx,formatTanggal(data.due),285,1378,46,'#b91c1c','bold');
   }
 
-  // Footer wave & teks
   const footTop=isLunas?1470:1455;
   const footH=canvasH-footTop;
   const foot=ctx.createLinearGradient(0,footTop-20,1024,canvasH);
@@ -1085,7 +1089,7 @@ function resetInvoice(){
   $('invoiceform').reset();
   $('invdue').value=today;
   $('invpaydate').value=today;
-  $('invperiod').value=NAMA_BULAN[new Date().getMonth()]+' '+new Date().getFullYear();
+  isiPilihanPeriodeInvoice();
   $('invstatus').value='LUNAS';
   $('invmethod').value='CASH';
   syncInvoiceStatusUI();
