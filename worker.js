@@ -7,7 +7,7 @@ const html = `<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IDNET2021 Billing System</title>
+<title>IDNET2021 Catatan</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#eef3f9;--surface:#fff;--ink:#0f172a;--muted:#64748b;--teal:#0d9488}
@@ -28,6 +28,7 @@ button{background:var(--teal);color:#fff;border:0;font-weight:700;cursor:pointer
 button.small{width:auto;padding:6px 10px;font-size:12px;margin:2px 4px 2px 0;border-radius:8px}
 .secondary{background:#475569}
 .danger{background:#dc2626}
+.wa-btn{background:#16a34a}
 .hidden{display:none!important}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
 .tab-btn{width:auto;margin:0;padding:8px 13px;border-radius:12px;background:#dce6f3;color:#1e293b;font-size:13px;font-weight:700}
@@ -69,46 +70,22 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 
 /* CETAK TAGIHAN JPG */
 .invoice-form label{display:block;font-size:13px;font-weight:700;margin-top:9px;color:#334155}
-.invoice-form input{margin-top:5px}
+.invoice-form input,.invoice-form select{margin-top:5px}
 .invoice-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .invoice-actions button{margin:0}
 .download-btn{background:#2563eb}
-.preview-box{margin-top:18px;background:#f1f5f9;padding:10px;border-radius:12px}
-.preview-box img{width:100%;height:auto;display:block;border-radius:8px}
+.preview-box{margin-top:18px;background:#f1f5f9;padding:12px;border-radius:12px}
+.preview-box img{width:100%;height:auto;display:block;border-radius:8px;box-shadow:0 4px 14px rgba(15,23,42,.12)}
 .preview-title{font-weight:800;margin:5px 0 10px}
 
 /* TOMBOL MATA PASSWORD */
-.password-wrap{
-  position:relative;
-  display:block;
-  width:100%;
-}
-.password-wrap input{
-  width:100%;
-  padding-right:52px;
-}
-.password-toggle{
-  position:absolute;
-  right:7px;
-  top:50%;
-  transform:translateY(-50%);
-  width:38px;
-  height:34px;
-  margin:0;
-  padding:0;
-  border:0;
-  border-radius:8px;
-  background:transparent;
-  color:#334155;
-  font-size:19px;
-  cursor:pointer;
-}
-.password-toggle:hover{
-  background:#e2e8f0;
-}
+.password-wrap{position:relative;display:block;width:100%}
+.password-wrap input{width:100%;padding-right:52px}
+.password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:38px;height:34px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:#334155;font-size:19px;cursor:pointer}
+.password-toggle:hover{background:#e2e8f0}
 
 @media(max-width:480px){
- .invoice-actions{grid-template-columns:1fr}
+ .invoice-actions,.grid{grid-template-columns:1fr}
  .brand-logo{max-width:175px;height:46px}
 }
 @media print{.tabs,.menu-btn,.site-footer,form,.no-print,.quick-stack{display:none!important}body{background:#fff;padding-bottom:0}}
@@ -178,7 +155,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <button type="button" class="quick-btn q-blue" onclick="page('customers')">⊕ Tambah Pelanggan</button>
         <button type="button" class="quick-btn q-green" onclick="page('payments')">💳 Input Pembayaran</button>
         <button type="button" class="quick-btn q-amber" onclick="page('reports')">📄 Lihat Laporan</button>
-        <button type="button" class="quick-btn q-purple" onclick="page('packages')">⚙ Pengaturan Sistem</button>
+        <button type="button" class="quick-btn q-purple" onclick="openInvoiceFromDash()">🎨 Buat & Cetak Tagihan JPG</button>
       </div>
     </section>
 
@@ -259,29 +236,67 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <button type="button" class="secondary no-print" onclick="window.print()">Cetak</button>
     </section>
 
-    <!-- MENU CETAK TAGIHAN JPG -->
+    <!-- MENU INPUT & CETAK TAGIHAN JPG -->
     <section id="invoice" class="panel hidden">
-      <h3>📄 Buat Tagihan Internet JPG</h3>
-      <p><small>Isi data secara manual, kemudian buat gambar dan download untuk dikirim melalui WhatsApp.</small></p>
+      <h3>📄 Input & Cetak Tagihan Internet JPG</h3>
+      <p><small>Pilih pelanggan untuk mengisi otomatis atau ketik manual, lalu buat gambar JPG untuk dikirim ke WhatsApp.</small></p>
 
       <form id="invoiceform" class="invoice-form">
+        <label>Ambil data dari pelanggan (opsional)</label>
+        <select id="invcustomer" onchange="fillInvoiceFromCustomer()">
+          <option value="">-- Ketik Manual / Pilih Pelanggan --</option>
+        </select>
+
         <label>Nama pelanggan</label>
-        <input id="invname" placeholder="Contoh: Budi Santoso" required>
+        <input id="invname" placeholder="Contoh: Danu is" required>
 
         <label>Alamat pelanggan</label>
-        <input id="invaddress" placeholder="Alamat lengkap pelanggan" required>
+        <input id="invaddress" placeholder="Contoh: Duren sawit - Planet Bekasi" required>
 
-        <label>Nomor WhatsApp (opsional)</label>
-        <input id="invphone" type="tel" placeholder="Contoh: 081234567890">
+        <label>Nomor WhatsApp</label>
+        <input id="invphone" type="tel" placeholder="Contoh: +62 823-3139-1563">
 
-        <label>Periode tagihan</label>
-        <input id="invperiod" placeholder="Contoh: Desember 2026" required>
+        <div class="grid">
+          <div>
+            <label>Periode tagihan</label>
+            <input id="invperiod" placeholder="Contoh: Desember 2026" required>
+          </div>
+          <div>
+            <label>Biaya tagihan (Rupiah)</label>
+            <input id="invamount" type="number" min="1" placeholder="Contoh: 430000" required>
+          </div>
+        </div>
 
-        <label>Biaya tagihan (Rupiah)</label>
-        <input id="invamount" type="number" min="1" placeholder="Contoh: 275000" required>
+        <div class="grid">
+          <div>
+            <label>Status pembayaran</label>
+            <select id="invstatus">
+              <option value="LUNAS">LUNAS</option>
+              <option value="BELUM BAYAR">BELUM BAYAR</option>
+              <option value="TUNGGAKAN">TUNGGAKAN</option>
+            </select>
+          </div>
+          <div>
+            <label>Metode pembayaran</label>
+            <select id="invmethod">
+              <option value="CASH">CASH</option>
+              <option value="TRANSFER">TRANSFER</option>
+              <option value="QRIS">QRIS</option>
+              <option value="E-WALLET">E-WALLET</option>
+            </select>
+          </div>
+        </div>
 
-        <label>Tanggal jatuh tempo</label>
-        <input id="invdue" type="date" required>
+        <div class="grid">
+          <div>
+            <label>Tanggal pembayaran</label>
+            <input id="invpaydate" type="date">
+          </div>
+          <div>
+            <label>Tanggal jatuh tempo</label>
+            <input id="invdue" type="date" required>
+          </div>
+        </div>
 
         <div class="invoice-actions">
           <button type="submit">🎨 Buat Tagihan JPG</button>
@@ -290,13 +305,16 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       </form>
 
       <div id="invoicepreview" class="preview-box hidden">
-        <div class="preview-title">Hasil Tagihan:</div>
+        <div class="preview-title">Hasil Tagihan JPG:</div>
         <img id="invoiceimage" alt="Preview tagihan IDNET2021">
         <div class="invoice-actions">
           <button type="button" class="download-btn" onclick="downloadInvoice()">⬇ Download JPG</button>
+          <button type="button" class="wa-btn" onclick="sendInvoiceWA()">💬 Kirim Pesan WA</button>
+        </div>
+        <div class="invoice-actions">
           <button type="button" class="secondary" onclick="resetInvoice()">Buat Tagihan Baru</button>
         </div>
-        <p><small>Setelah diunduh, buka WhatsApp dan kirim gambar tersebut kepada pelanggan.</small></p>
+        <p><small>Setelah mengunduh JPG, buka chat WhatsApp pelanggan lalu lampirkan gambar yang baru diunduh.</small></p>
       </div>
     </section>
   </section>
@@ -322,6 +340,8 @@ $('cstart').value=monthNow;
 $('arrearmonth').value=monthNow;
 $('reportmonth').value=monthNow;
 $('invdue').value=today;
+$('invpaydate').value=today;
+$('invperiod').value=NAMA_BULAN[new Date().getMonth()]+' '+new Date().getFullYear();
 
 function labelBulan(ym){
   if(!/^\\d{4}-\\d{2}$/.test(ym||''))return ym||'-';
@@ -413,6 +433,32 @@ function page(id){
   $(id).classList.remove('hidden');
   document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
 }
+function openInvoiceFromDash(){
+  page('invoice');
+}
+function openInvoiceForCustomer(id){
+  page('invoice');
+  $('invcustomer').value=String(id);
+  fillInvoiceFromCustomer();
+}
+function fillInvoiceFromCustomer(){
+  const id=Number($('invcustomer').value);
+  if(!id)return;
+  const c=customers.find(x=>Number(x.id)===id);
+  if(!c)return;
+  $('invname').value=c.name||'';
+  $('invaddress').value=c.address||'';
+  $('invphone').value=c.phone||'';
+  $('invamount').value=c.monthly_fee||'';
+  const lastPay=payments.find(p=>Number(p.customer_id)===id);
+  if(lastPay){
+    $('invstatus').value=isPaid(lastPay)?'LUNAS':'BELUM BAYAR';
+    $('invmethod').value=String(lastPay.method||'CASH').toUpperCase();
+    if(lastPay.payment_date)$('invpaydate').value=lastPay.payment_date;
+  }else{
+    $('invstatus').value='BELUM BAYAR';
+  }
+}
 async function refresh(){
   const d=await api('/data');
   customers=d.customers||[];
@@ -454,6 +500,7 @@ function renderCustomers(){
     '<td>'+esc(c.package_name||'-')+'</td><td>'+money(c.monthly_fee)+'</td>'+
     '<td>'+(c.status==='active'?'Aktif':'Nonaktif')+'</td><td>'+
     '<button type="button" class="small" onclick="editCustomer('+c.id+')">Edit</button>'+
+    '<button type="button" class="small" onclick="openInvoiceForCustomer('+c.id+')">JPG</button>'+
     '<button type="button" class="small danger" onclick="deleteCustomer('+c.id+')">Hapus</button></td></tr>'
   ).join('');
 }
@@ -517,6 +564,11 @@ function render(){
     '<option value="'+c.id+'">'+esc(c.name)+' ('+money(c.monthly_fee)+')</option>'
   ).join('');
   if(curCust)$('paycustomer').value=curCust;
+  const curInvCust=$('invcustomer').value;
+  $('invcustomer').innerHTML='<option value="">-- Ketik Manual / Pilih Pelanggan --</option>'+customers.map(c=>
+    '<option value="'+c.id+'">'+esc(c.name)+' ('+money(c.monthly_fee)+')</option>'
+  ).join('');
+  if(curInvCust)$('invcustomer').value=curInvCust;
   renderCustomers();
   renderPayments();
   renderExpenses();
@@ -534,7 +586,7 @@ function render(){
       '<div class="due-actions"><span class="pill-status '+(isArrears?'pill-tunggakan':'pill-belum')+'">'+
       (isArrears?'Tunggakan':'Belum Bayar')+'</span>'+
       '<button type="button" class="warn-link" onclick="sendReminderById('+c.id+')">🕒 Kirim Peringatan</button>'+
-      '<button type="button" class="doc-btn" onclick="openBillingById('+c.id+')">📄</button></div></div>';
+      '<button type="button" class="doc-btn" title="Cetak JPG" onclick="openInvoiceForCustomer('+c.id+')">📄</button></div></div>';
   }).join(''):'<p class="badge-ok">Semua '+active.length+' pelanggan aktif sudah lunas pada bulan '+esc(labelBulan(monthNow))+'.</p>';
 }
 function resetCustomer(){
@@ -735,15 +787,16 @@ function loadInvoiceLogo(){
 async function createInvoiceImage(data){
   const canvas=document.createElement('canvas');
   canvas.width=1024;
-  canvas.height=1536;
+  canvas.height=1680;
   const ctx=canvas.getContext('2d');
 
-  const bg=ctx.createLinearGradient(0,0,0,1536);
+  const bg=ctx.createLinearGradient(0,0,0,1680);
   bg.addColorStop(0,'#ffffff');
   bg.addColorStop(1,'#eaf5ff');
   ctx.fillStyle=bg;
-  ctx.fillRect(0,0,1024,1536);
+  ctx.fillRect(0,0,1024,1680);
 
+  // Header
   const head=ctx.createLinearGradient(0,0,1024,250);
   head.addColorStop(0,'#063875');
   head.addColorStop(.55,'#0757bd');
@@ -766,6 +819,7 @@ async function createInvoiceImage(data){
   canvasText(ctx,'Payment Billing',650,85,43,'#ffffff','bold');
   canvasText(ctx,'Tagihan Internet Anda',650,140,29,'#ffffff','normal');
 
+  // Wave atas
   ctx.beginPath();
   ctx.moveTo(0,220);
   ctx.bezierCurveTo(260,265,620,195,1024,225);
@@ -774,6 +828,7 @@ async function createInvoiceImage(data){
   ctx.closePath();
   ctx.fillStyle='#08b9f2';
   ctx.fill();
+
   ctx.beginPath();
   ctx.moveTo(0,265);
   ctx.bezierCurveTo(300,305,650,250,1024,270);
@@ -783,22 +838,23 @@ async function createInvoiceImage(data){
   ctx.fillStyle='#d9f3ff';
   ctx.fill();
 
-  roundedRect(ctx,32,330,960,390,28,'#ffffff','#9cc9ed');
+  // Kartu 1: Informasi Pelanggan
+  roundedRect(ctx,32,330,960,380,28,'#ffffff','#9cc9ed');
   const blue=ctx.createLinearGradient(32,330,992,430);
   blue.addColorStop(0,'#0750b5');
   blue.addColorStop(1,'#0788ed');
-  roundedRect(ctx,32,330,960,100,28,blue,null);
+  roundedRect(ctx,32,330,960,96,28,blue,null);
   ctx.fillStyle=blue;
-  ctx.fillRect(32,400,960,30);
-  canvasText(ctx,'●',95,380,48,'#ffffff','bold','center');
-  canvasText(ctx,'Informasi Pelanggan',165,380,43,'#ffffff','bold');
+  ctx.fillRect(32,396,960,30);
+  canvasText(ctx,'●',95,378,44,'#ffffff','bold','center');
+  canvasText(ctx,'Informasi Pelanggan',165,378,42,'#ffffff','bold');
 
   const rows=[
     ['Nama',data.name],
     ['Alamat',data.address],
     ['No. Telp',data.phone||'-']
   ];
-  const rowY=[485,575,665];
+  const rowY=[480,568,658];
   rows.forEach((r,i)=>{
     if(i>0){
       ctx.beginPath();
@@ -808,12 +864,10 @@ async function createInvoiceImage(data){
       ctx.lineWidth=2;
       ctx.stroke();
     }
-    canvasText(ctx,r[0],165,rowY[i],36,'#111827','normal');
-    canvasText(ctx,':',375,rowY[i],36,'#111827','bold');
-    ctx.font='bold 35px Arial';
-    ctx.fillStyle='#111827';
-    ctx.textAlign='left';
+    canvasText(ctx,r[0],155,rowY[i],35,'#111827','normal');
+    canvasText(ctx,':',365,rowY[i],35,'#111827','bold');
     if(i===1){
+      ctx.font='31px Arial';
       const words=String(r[1]).split(' ');
       let line='',lines=[];
       words.forEach(word=>{
@@ -822,96 +876,92 @@ async function createInvoiceImage(data){
         else line=test;
       });
       if(line)lines.push(line);
-      lines.slice(0,2).forEach((v,j)=>canvasText(ctx,v,425,rowY[i]-15+j*43,32,'#111827','normal'));
+      lines.slice(0,2).forEach((v,j)=>canvasText(ctx,v,415,rowY[i]-15+j*40,31,'#111827','normal'));
     }else{
-      canvasText(ctx,r[1],425,rowY[i],35,'#111827','normal');
+      canvasText(ctx,r[1],415,rowY[i],34,'#111827','normal');
     }
   });
 
-  roundedRect(ctx,32,755,960,300,28,'#ffffff','#9cc9ed');
-  const detail=ctx.createLinearGradient(32,755,992,850);
+  // Kartu 2: Rincian Tagihan
+  roundedRect(ctx,32,740,960,295,28,'#ffffff','#9cc9ed');
+  const detail=ctx.createLinearGradient(32,740,992,835);
   detail.addColorStop(0,'#0750b5');
   detail.addColorStop(1,'#0788ed');
-  roundedRect(ctx,32,755,960,90,26,detail,null);
+  roundedRect(ctx,32,740,960,88,26,detail,null);
   ctx.fillStyle=detail;
-  ctx.fillRect(32,815,960,30);
-  canvasText(ctx,'▤',95,800,52,'#ffffff','bold','center');
-  canvasText(ctx,'Rincian Tagihan',165,800,43,'#ffffff','bold');
+  ctx.fillRect(32,798,960,30);
+  canvasText(ctx,'▤',95,784,48,'#ffffff','bold','center');
+  canvasText(ctx,'Rincian Tagihan',165,784,42,'#ffffff','bold');
 
-  canvasText(ctx,'Periode Tagihan',165,895,34,'#111827');
-  canvasText(ctx,':',475,895,34,'#111827','bold');
-  canvasText(ctx,data.period,520,895,34,'#111827','bold');
+  canvasText(ctx,'Periode Tagihan',155,876,34,'#111827');
+  canvasText(ctx,':',465,876,34,'#111827','bold');
+  canvasText(ctx,data.period,510,876,34,'#111827','bold');
 
-  canvasText(ctx,'Biaya Tagihan',165,965,36,'#111827');
-  canvasText(ctx,':',475,965,36,'#111827','bold');
-  canvasText(ctx,money(data.amount),960,965,38,'#111827','bold','right');
+  canvasText(ctx,'Biaya Tagihan',155,942,35,'#111827');
+  canvasText(ctx,':',465,942,35,'#111827','bold');
+  canvasText(ctx,money(data.amount),960,942,37,'#111827','bold','right');
 
-  const totalGrad=ctx.createLinearGradient(32,1000,992,1055);
+  const totalGrad=ctx.createLinearGradient(32,976,992,1035);
   totalGrad.addColorStop(0,'#b9e0ff');
   totalGrad.addColorStop(1,'#d8edff');
-  roundedRect(ctx,35,1000,954,55,0,totalGrad,null);
-  canvasText(ctx,'Total Tagihan',78,1028,39,'#063875','bold');
-  roundedRect(ctx,600,1005,375,45,14,'#063875',null);
-  canvasText(ctx,money(data.amount),955,1028,38,'#ffffff','bold','right');
+  roundedRect(ctx,35,976,954,56,0,totalGrad,null);
+  canvasText(ctx,'Total Tagihan',72,1004,38,'#063875','bold');
+  roundedRect(ctx,600,981,375,46,14,'#063875',null);
+  canvasText(ctx,money(data.amount),955,1004,37,'#ffffff','bold','right');
 
-  roundedRect(ctx,38,1100,948,175,25,'#ffe5e5','#ef4444');
-  ctx.fillStyle='#dc2626';
-  ctx.beginPath();
-  ctx.arc(145,1187,48,0,Math.PI*2);
-  ctx.strokeStyle='#dc2626';
-  ctx.lineWidth=8;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(145,1150);
-  ctx.lineTo(145,1190);
-  ctx.lineTo(175,1190);
-  ctx.strokeStyle='#dc2626';
-  ctx.lineWidth=8;
-  ctx.lineCap='round';
-  ctx.stroke();
-  ctx.fillStyle='#dc2626';
-  ctx.fillRect(105,1128,10,20);
-  ctx.fillRect(175,1128,10,20);
-  ctx.fillRect(105,1138,80,7);
-  ctx.fillStyle='#dc2626';
-  ctx.fillRect(105,1160,15,12);
-  ctx.fillRect(130,1160,15,12);
-  ctx.fillRect(155,1160,15,12);
-  ctx.fillRect(105,1180,15,12);
-  ctx.fillRect(130,1180,15,12);
+  // Kartu 3: Status Pembayaran
+  const isLunas=String(data.status||'').toUpperCase()==='LUNAS';
+  const stBg=isLunas?'#e8f8ec':'#fff1f2';
+  const stBorder=isLunas?'#16a34a':'#ef4444';
+  const stTitleColor=isLunas?'#15803d':'#b91c1c';
+  const stPillGrad=ctx.createLinearGradient(70,1105,954,1215);
+  if(isLunas){
+    stPillGrad.addColorStop(0,'#15803d');
+    stPillGrad.addColorStop(1,'#22c55e');
+  }else{
+    stPillGrad.addColorStop(0,'#b91c1c');
+    stPillGrad.addColorStop(1,'#ef4444');
+  }
+  roundedRect(ctx,32,1055,960,235,26,stBg,stBorder);
+  canvasText(ctx,'Status Pembayaran',512,1088,34,stTitleColor,'bold','center');
+  roundedRect(ctx,72,1112,880,104,24,stPillGrad,null);
+  canvasText(ctx,data.status||'LUNAS',512,1166,76,'#ffffff','bold','center');
+  canvasText(ctx,'Tanggal Pembayaran : '+formatTanggal(data.payDate||data.due),512,1252,32,'#111827','bold','center');
 
-  ctx.fillStyle='#dc2626';
-  ctx.fillRect(255,1125,3,125);
-  canvasText(ctx,'Tanggal Jatuh Tempo',310,1150,35,'#111827','bold');
-  canvasText(ctx,formatTanggal(data.due),310,1210,49,'#b91c1c','bold');
+  // Kartu 4: Metode Pembayaran
+  roundedRect(ctx,32,1305,960,145,24,'#fff1f2','#ef4444');
+  canvasText(ctx,'Metode Pembayaran',512,1336,33,'#0f294a','bold','center');
+  roundedRect(ctx,255,1362,514,68,24,'#063875',null);
+  canvasText(ctx,String(data.method||'CASH').toUpperCase(),512,1397,42,'#ffffff','bold','center');
 
-  const foot=ctx.createLinearGradient(0,1280,1024,1536);
+  // Footer wave & teks
+  const foot=ctx.createLinearGradient(0,1450,1024,1680);
   foot.addColorStop(0,'#063875');
   foot.addColorStop(.6,'#075fc7');
   foot.addColorStop(1,'#00a8e8');
   ctx.fillStyle=foot;
-  ctx.fillRect(0,1300,1024,236);
+  ctx.fillRect(0,1470,1024,210);
 
   ctx.beginPath();
-  ctx.moveTo(0,1300);
-  ctx.bezierCurveTo(250,1250,650,1350,1024,1290);
-  ctx.lineTo(1024,1340);
-  ctx.bezierCurveTo(650,1390,250,1300,0,1350);
+  ctx.moveTo(0,1470);
+  ctx.bezierCurveTo(250,1425,650,1515,1024,1460);
+  ctx.lineTo(1024,1510);
+  ctx.bezierCurveTo(650,1555,250,1470,0,1518);
   ctx.closePath();
   ctx.fillStyle='#12c6f2';
   ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(0,1340);
-  ctx.bezierCurveTo(250,1295,650,1380,1024,1330);
-  ctx.lineTo(1024,1370);
-  ctx.bezierCurveTo(650,1415,250,1340,0,1390);
+  ctx.moveTo(0,1508);
+  ctx.bezierCurveTo(250,1465,650,1545,1024,1498);
+  ctx.lineTo(1024,1535);
+  ctx.bezierCurveTo(650,1578,250,1508,0,1552);
   ctx.closePath();
   ctx.fillStyle='#d9f3ff';
   ctx.fill();
 
-  canvasText(ctx,'Terima kasih telah menggunakan layanan',512,1440,32,'#ffffff','bold','center');
-  canvasText(ctx,'internet dari IDNet 2021',512,1485,32,'#ffffff','bold','center');
+  canvasText(ctx,'Terima kasih telah menggunakan layanan',512,1585,32,'#ffffff','bold','center');
+  canvasText(ctx,'internet dari IDNet 2021',512,1630,32,'#ffffff','bold','center');
 
   return new Promise((resolve,reject)=>{
     canvas.toBlob(blob=>{
@@ -929,6 +979,9 @@ $('invoiceform').addEventListener('submit',async e=>{
     phone:$('invphone').value.trim(),
     period:$('invperiod').value.trim(),
     amount:Number($('invamount').value),
+    status:$('invstatus').value,
+    method:$('invmethod').value,
+    payDate:$('invpaydate').value,
     due:$('invdue').value
   };
   if(!data.name||!data.address||!data.period||!data.amount||data.amount<=0||!data.due){
@@ -966,9 +1019,30 @@ function downloadInvoice(){
   a.click();
   a.remove();
 }
+function sendInvoiceWA(){
+  const name=$('invname').value.trim()||'Pelanggan';
+  const period=$('invperiod').value.trim()||'-';
+  const amount=money(Number($('invamount').value||0));
+  const status=$('invstatus').value||'LUNAS';
+  const due=formatTanggal($('invdue').value);
+  const phone=String($('invphone').value||'').replace(/\\D/g,'').replace(/^0/,'62');
+  const text=encodeURIComponent(
+    'Halo '+name+', berikut informasi tagihan internet IDNET2021:\\n'+
+    '• Periode: '+period+'\\n'+
+    '• Total: '+amount+'\\n'+
+    '• Status: '+status+'\\n'+
+    '• Jatuh Tempo: '+due
+  );
+  if(phone)window.open('https://wa.me/'+phone+'?text='+text,'_blank','noopener');
+  else window.open('https://wa.me/?text='+text,'_blank','noopener');
+}
 function resetInvoice(){
   $('invoiceform').reset();
   $('invdue').value=today;
+  $('invpaydate').value=today;
+  $('invperiod').value=NAMA_BULAN[new Date().getMonth()]+' '+new Date().getFullYear();
+  $('invstatus').value='LUNAS';
+  $('invmethod').value='CASH';
   $('invoicepreview').classList.add('hidden');
   $('invoiceimage').removeAttribute('src');
   if(invoiceBlob?.url)URL.revokeObjectURL(invoiceBlob.url);
