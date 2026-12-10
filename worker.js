@@ -62,6 +62,7 @@ table{width:100%;border-collapse:collapse}
 td,th{padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top;font-size:13px}
 .wrap{overflow:auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{color:#dc2626;font-weight:700}
+.field-label{display:block;font-size:12.5px;font-weight:700;color:#334155;margin:6px 0 0}
 .site-footer{position:fixed;left:0;right:0;bottom:0;background:#e5ecf5;border-top:1px solid #cbd5e1;padding:8px 14px;z-index:20}
 .footer-inner{max-width:960px;margin:auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#475569}
 .online-dot{color:#16a34a;font-weight:700}
@@ -190,6 +191,8 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <input id="caddress" placeholder="Alamat">
         <select id="cpackage"></select>
         <input id="cfee" type="number" placeholder="Biaya bulanan" required>
+        <label class="field-label" for="cstart">Bulan Mulai Tagihan</label>
+        <input id="cstart" type="month" required>
         <select id="cstatus"><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
         <button id="csavebtn">Simpan pelanggan</button>
         <button type="button" class="secondary" onclick="resetCustomer()">Batal</button>
@@ -315,6 +318,7 @@ const monthNow=today.slice(0,7);
 const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 $('paydate').value=today;
 $('expdate').value=today;
+$('cstart').value=monthNow;
 $('arrearmonth').value=monthNow;
 $('reportmonth').value=monthNow;
 $('invdue').value=today;
@@ -442,9 +446,11 @@ function renderCustomers(){
   const list=customers.filter(c=>!q||
     String(c.name||'').toLowerCase().includes(q)||
     String(c.package_name||'').toLowerCase().includes(q)||
-    String(c.address||'').toLowerCase().includes(q));
+    String(c.address||'').toLowerCase().includes(q)||
+    String(c.start_month||'').toLowerCase().includes(q));
   $('customerrows').innerHTML=list.map((c,idx)=>
-    '<tr><td>'+(idx+1)+'</td><td>'+esc(c.name)+'<br><small>'+esc(c.phone||'-')+' • '+esc(c.address||'-')+'</small></td>'+
+    '<tr><td>'+(idx+1)+'</td><td>'+esc(c.name)+'<br><small>'+esc(c.phone||'-')+' • '+esc(c.address||'-')+'</small>'+
+    (c.start_month?'<br><small>Mulai tagih: '+esc(labelBulan(c.start_month))+'</small>':'')+'</td>'+
     '<td>'+esc(c.package_name||'-')+'</td><td>'+money(c.monthly_fee)+'</td>'+
     '<td>'+(c.status==='active'?'Aktif':'Nonaktif')+'</td><td>'+
     '<button type="button" class="small" onclick="editCustomer('+c.id+')">Edit</button>'+
@@ -534,6 +540,7 @@ function render(){
 function resetCustomer(){
   $('customerform').reset();
   $('cid').value='';
+  $('cstart').value=monthNow;
   $('csavebtn').textContent='Simpan pelanggan';
 }
 function editCustomer(id){
@@ -545,6 +552,7 @@ function editCustomer(id){
   $('caddress').value=c.address||'';
   $('cpackage').value=c.package_name||'';
   $('cfee').value=c.monthly_fee||0;
+  $('cstart').value=/^\\d{4}-\\d{2}$/.test(c.start_month||'')?c.start_month:monthNow;
   $('cstatus').value=c.status||'active';
   $('csavebtn').textContent='Update pelanggan';
   page('customers');
@@ -580,7 +588,16 @@ $('paydate').addEventListener('change',()=>{
 
 $('customerform').addEventListener('submit',async e=>{
   e.preventDefault();
-  const b={id:$('cid').value,name:$('cname').value,phone:$('cphone').value,address:$('caddress').value,package_name:$('cpackage').value,monthly_fee:Number($('cfee').value),status:$('cstatus').value};
+  const b={
+    id:$('cid').value,
+    name:$('cname').value,
+    phone:$('cphone').value,
+    address:$('caddress').value,
+    package_name:$('cpackage').value,
+    monthly_fee:Number($('cfee').value),
+    start_month:$('cstart').value||monthNow,
+    status:$('cstatus').value
+  };
   try{
     await api('/customers',{method:b.id?'PUT':'POST',body:JSON.stringify(b)});
     resetCustomer();await refresh();
@@ -1066,11 +1083,13 @@ function monthRange(startYM,endYM){
 async function ensureSchema(db){
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS admins (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL)'),
-    db.prepare("CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT, address TEXT, package_name TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active')"),
+    db.prepare("CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT, address TEXT, package_name TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, start_month TEXT, status TEXT NOT NULL DEFAULT 'active')"),
     db.prepare('CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, speed TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, description TEXT)'),
     db.prepare("CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL, amount INTEGER NOT NULL, payment_date TEXT NOT NULL, billing_month TEXT, status TEXT NOT NULL DEFAULT 'paid', method TEXT NOT NULL DEFAULT 'Cash', notes TEXT)"),
     db.prepare('CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, amount INTEGER NOT NULL, expense_date TEXT NOT NULL, notes TEXT)')
   ]);
+  const custCols=(await db.prepare('PRAGMA table_info(customers)').all()).results||[];
+  if(!custCols.some(c=>c.name==='start_month'))await db.prepare('ALTER TABLE customers ADD COLUMN start_month TEXT').run();
   const pkgCols=(await db.prepare('PRAGMA table_info(packages)').all()).results||[];
   if(!pkgCols.some(c=>c.name==='speed'))await db.prepare('ALTER TABLE packages ADD COLUMN speed TEXT').run();
   const payCols=(await db.prepare('PRAGMA table_info(payments)').all()).results||[];
@@ -1142,14 +1161,16 @@ async function apiHandler(req,env,url){
   if(path==='/customers'&&(method==='POST'||method==='PUT')){
     const b=await req.json();
     if(!String(b.name||'').trim())return json({error:'Nama pelanggan wajib diisi.'},400);
+    const rawStart=String(b.start_month||'').slice(0,7);
+    const startMonth=/^\d{4}-\d{2}$/.test(rawStart)?rawStart:new Date().toISOString().slice(0,7);
     if(method==='PUT'){
       const id=Number(b.id);
       if(!id)return json({error:'ID pelanggan tidak valid.'},400);
-      await db.prepare('UPDATE customers SET name=?,phone=?,address=?,package_name=?,monthly_fee=?,status=? WHERE id=?')
-        .bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active',id).run();
+      await db.prepare('UPDATE customers SET name=?,phone=?,address=?,package_name=?,monthly_fee=?,start_month=?,status=? WHERE id=?')
+        .bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),startMonth,b.status||'active',id).run();
     }else{
-      await db.prepare('INSERT INTO customers(name,phone,address,package_name,monthly_fee,status) VALUES(?,?,?,?,?,?)')
-        .bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),b.status||'active').run();
+      await db.prepare('INSERT INTO customers(name,phone,address,package_name,monthly_fee,start_month,status) VALUES(?,?,?,?,?,?,?)')
+        .bind(b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),startMonth,b.status||'active').run();
     }
     return json({ok:true});
   }
@@ -1255,7 +1276,8 @@ async function apiHandler(req,env,url){
 
     for(const c of (custRes.results||[])){
       const cid=Number(c.id);
-      const startMonth=minMonthByCust.get(cid)||targetMonth;
+      const explicitStart=/^\d{4}-\d{2}$/.test(c.start_month||'')?c.start_month:'';
+      const startMonth=explicitStart||minMonthByCust.get(cid)||targetMonth;
       const months=monthRange(startMonth,targetMonth);
       const paidSet=paidByCust.get(cid)||new Set();
 
