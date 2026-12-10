@@ -292,7 +292,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 
         <div id="invduefield">
           <label>Tanggal jatuh tempo</label>
-          <input id="invdue" type="date" required>
+          <input id="invdue" type="date">
         </div>
 
         <div class="invoice-actions">
@@ -432,6 +432,7 @@ function page(id){
 }
 function openInvoiceFromDash(){
   page('invoice');
+  syncInvoiceStatusUI();
 }
 function openInvoiceForCustomer(id){
   page('invoice');
@@ -448,7 +449,10 @@ syncInvoiceStatusUI();
 
 function fillInvoiceFromCustomer(){
   const id=Number($('invcustomer').value);
-  if(!id)return;
+  if(!id){
+    syncInvoiceStatusUI();
+    return;
+  }
   const c=customers.find(x=>Number(x.id)===id);
   if(!c)return;
   $('invname').value=c.name||'';
@@ -781,6 +785,22 @@ function canvasText(ctx,text,x,y,size,color,weight='normal',align='left'){
   ctx.textBaseline='middle';
   ctx.fillText(String(text),x,y);
 }
+function drawClockIcon(ctx,cx,cy,r,color){
+  ctx.save();
+  ctx.strokeStyle=color;
+  ctx.fillStyle=color;
+  ctx.lineWidth=8;
+  ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.arc(cx,cy,r,0,Math.PI*2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx,cy-r*0.62);
+  ctx.lineTo(cx,cy);
+  ctx.lineTo(cx+r*0.48,cy);
+  ctx.stroke();
+  ctx.restore();
+}
 function loadInvoiceLogo(){
   return new Promise(resolve=>{
     const img=new Image();
@@ -791,16 +811,18 @@ function loadInvoiceLogo(){
   });
 }
 async function createInvoiceImage(data){
+  const isLunas=String(data.status||'').toUpperCase()==='LUNAS';
+  const canvasH=isLunas?1680:1650;
   const canvas=document.createElement('canvas');
   canvas.width=1024;
-  canvas.height=1680;
+  canvas.height=canvasH;
   const ctx=canvas.getContext('2d');
 
-  const bg=ctx.createLinearGradient(0,0,0,1680);
+  const bg=ctx.createLinearGradient(0,0,0,canvasH);
   bg.addColorStop(0,'#ffffff');
   bg.addColorStop(1,'#eaf5ff');
   ctx.fillStyle=bg;
-  ctx.fillRect(0,0,1024,1680);
+  ctx.fillRect(0,0,1024,canvasH);
 
   // Header
   const head=ctx.createLinearGradient(0,0,1024,250);
@@ -915,8 +937,6 @@ async function createInvoiceImage(data){
   roundedRect(ctx,600,981,375,46,14,'#063875',null);
   canvasText(ctx,money(data.amount),955,1004,37,'#ffffff','bold','right');
 
-  const isLunas=String(data.status||'').toUpperCase()==='LUNAS';
-
   if(isLunas){
     // Kartu 3: Status Pembayaran LUNAS
     const stPillGrad=ctx.createLinearGradient(70,1105,954,1215);
@@ -934,65 +954,54 @@ async function createInvoiceImage(data){
     roundedRect(ctx,255,1362,514,68,24,'#063875',null);
     canvasText(ctx,String(data.method||'CASH').toUpperCase(),512,1397,42,'#ffffff','bold','center');
   }else{
-    // Kartu 3: Status BELUM BAYAR / TUNGGAKAN
-    const stPillGrad=ctx.createLinearGradient(70,1105,954,1215);
+    // Kartu 3: Status BELUM BAYAR / TUNGGAKAN (tanpa tanggal pembayaran & tanpa metode)
+    const stPillGrad=ctx.createLinearGradient(70,1095,954,1205);
     stPillGrad.addColorStop(0,'#b91c1c');
     stPillGrad.addColorStop(1,'#ef4444');
-    roundedRect(ctx,32,1055,960,215,26,'#fff1f2','#ef4444');
+    roundedRect(ctx,32,1055,960,185,26,'#fff1f2','#ef4444');
     canvasText(ctx,'Status Pembayaran',512,1088,34,'#b91c1c','bold','center');
     roundedRect(ctx,72,1112,880,104,24,stPillGrad,null);
     canvasText(ctx,String(data.status||'BELUM BAYAR').toUpperCase(),512,1166,68,'#ffffff','bold','center');
-    canvasText(ctx,'Periode Tagihan : '+data.period,512,1242,30,'#111827','bold','center');
 
-    // Kartu 4: Tanggal Jatuh Tempo (tanpa metode pembayaran)
-    roundedRect(ctx,38,1290,948,165,25,'#ffe5e5','#ef4444');
-    ctx.beginPath();
-    ctx.arc(145,1372,46,0,Math.PI*2);
-    ctx.strokeStyle='#dc2626';
-    ctx.lineWidth=8;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(145,1337);
-    ctx.lineTo(145,1375);
-    ctx.lineTo(173,1375);
-    ctx.strokeStyle='#dc2626';
-    ctx.lineWidth=8;
-    ctx.lineCap='round';
-    ctx.stroke();
+    // Kartu 4: Ikon Jam + Tanggal Jatuh Tempo (tanpa metode pembayaran)
+    roundedRect(ctx,32,1260,960,175,25,'#ffe5e5','#ef4444');
+    drawClockIcon(ctx,135,1348,48,'#dc2626');
     ctx.fillStyle='#dc2626';
-    ctx.fillRect(255,1315,3,115);
-    canvasText(ctx,'Tanggal Jatuh Tempo',305,1340,34,'#111827','bold');
-    canvasText(ctx,formatTanggal(data.due),305,1398,46,'#b91c1c','bold');
+    ctx.fillRect(235,1288,3,120);
+    canvasText(ctx,'Tanggal Jatuh Tempo',285,1318,34,'#111827','bold');
+    canvasText(ctx,formatTanggal(data.due),285,1378,46,'#b91c1c','bold');
   }
 
   // Footer wave & teks
-  const foot=ctx.createLinearGradient(0,1450,1024,1680);
+  const footTop=isLunas?1470:1455;
+  const footH=canvasH-footTop;
+  const foot=ctx.createLinearGradient(0,footTop-20,1024,canvasH);
   foot.addColorStop(0,'#063875');
   foot.addColorStop(.6,'#075fc7');
   foot.addColorStop(1,'#00a8e8');
   ctx.fillStyle=foot;
-  ctx.fillRect(0,1470,1024,210);
+  ctx.fillRect(0,footTop,1024,footH);
 
   ctx.beginPath();
-  ctx.moveTo(0,1470);
-  ctx.bezierCurveTo(250,1425,650,1515,1024,1460);
-  ctx.lineTo(1024,1510);
-  ctx.bezierCurveTo(650,1555,250,1470,0,1518);
+  ctx.moveTo(0,footTop);
+  ctx.bezierCurveTo(250,footTop-45,650,footTop+45,1024,footTop-10);
+  ctx.lineTo(1024,footTop+40);
+  ctx.bezierCurveTo(650,footTop+85,250,footTop,0,footTop+48);
   ctx.closePath();
   ctx.fillStyle='#12c6f2';
   ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(0,1508);
-  ctx.bezierCurveTo(250,1465,650,1545,1024,1498);
-  ctx.lineTo(1024,1535);
-  ctx.bezierCurveTo(650,1578,250,1508,0,1552);
+  ctx.moveTo(0,footTop+38);
+  ctx.bezierCurveTo(250,footTop-5,650,footTop+75,1024,footTop+28);
+  ctx.lineTo(1024,footTop+65);
+  ctx.bezierCurveTo(650,footTop+108,250,footTop+38,0,footTop+82);
   ctx.closePath();
   ctx.fillStyle='#d9f3ff';
   ctx.fill();
 
-  canvasText(ctx,'Terima kasih telah menggunakan layanan',512,1585,32,'#ffffff','bold','center');
-  canvasText(ctx,'internet dari IDNet 2021',512,1630,32,'#ffffff','bold','center');
+  canvasText(ctx,'Terima kasih telah menggunakan layanan',512,footTop+115,32,'#ffffff','bold','center');
+  canvasText(ctx,'internet dari IDNet 2021',512,footTop+160,32,'#ffffff','bold','center');
 
   return new Promise((resolve,reject)=>{
     canvas.toBlob(blob=>{
