@@ -339,6 +339,12 @@ $('reportmonth').value=monthNow;
 $('invdue').value=today;
 $('invpaydate').value=today;
 
+const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isPaid=p=>(p.status||'paid')!=='unpaid';
+const payBulan=p=>/^\\d{4}-\\d{2}$/.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
+const expBulan=x=>String(x.expense_date||'').slice(0,7);
+
 function labelBulan(ym){
   if(!/^\\d{4}-\\d{2}$/.test(ym||''))return ym||'-';
   const [y,m]=ym.split('-').map(Number);
@@ -370,19 +376,14 @@ function isiPilihanPeriodeInvoice(){
     let y=y0,m=m0+offset;
     while(m<1){m+=12;y--;}
     while(m>12){m-=12;y++;}
-    const label=NAMA_BULAN[m-1]+' '+y;
-    opts.push('<option value="'+esc(label)+'">'+esc(label)+'</option>');
+    const lbl=NAMA_BULAN[m-1]+' '+y;
+    opts.push('<option value="'+lbl+'">'+lbl+'</option>');
   }
   $('invperiod').innerHTML=opts.join('');
   $('invperiod').value=NAMA_BULAN[new Date().getMonth()]+' '+new Date().getFullYear();
 }
 isiPilihanBulan();
 isiPilihanPeriodeInvoice();
-const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const isPaid=p=>(p.status||'paid')!=='unpaid';
-const payBulan=p=>/^\\d{4}-\\d{2}$/.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
-const expBulan=x=>String(x.expense_date||'').slice(0,7);
 
 function toggleNav(){$('mainnav').classList.toggle('hidden');}
 
