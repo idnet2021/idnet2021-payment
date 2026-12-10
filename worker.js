@@ -45,6 +45,8 @@ button.small{width:auto;padding:6px 10px;font-size:12px;margin:2px 4px 2px 0;bor
 .section-head{background:#d7e5f7;color:#0f294a;padding:11px 14px;font-size:15px;font-weight:800}
 .section-body{padding:6px 14px 12px}
 .due-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 0;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
+.due-left{display:flex;align-items:flex-start;gap:10px}
+.due-num{font-size:14px;font-weight:800;color:#475569;min-width:22px;padding-top:1px}
 .due-name{font-size:15px;font-weight:800}
 .due-pkg{font-size:12.5px;color:#64748b}
 .due-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -193,7 +195,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <button type="button" class="secondary" onclick="resetCustomer()">Batal</button>
       </form>
       <input id="csearch" placeholder="Cari nama, paket, atau alamat..." oninput="renderCustomers()">
-      <div class="wrap"><table><thead><tr><th>Nama</th><th>Paket</th><th>Biaya</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="customerrows"></tbody></table></div>
+      <div class="wrap"><table><thead><tr><th>No</th><th>Nama</th><th>Paket</th><th>Biaya</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="customerrows"></tbody></table></div>
     </section>
 
     <section id="packages" class="panel hidden">
@@ -222,7 +224,8 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <button>Simpan pembayaran</button>
       </form>
       <h3>Riwayat pembayaran</h3>
-      <div class="wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody id="paymentrows"></tbody></table></div>
+      <input id="psearch" placeholder="Cari nama pelanggan, bulan, status, atau metode..." oninput="renderPayments()">
+      <div class="wrap"><table><thead><tr><th>No</th><th>Tanggal</th><th>Nama</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody id="paymentrows"></tbody></table></div>
     </section>
 
     <section id="expenses" class="panel hidden">
@@ -440,13 +443,39 @@ function renderCustomers(){
     String(c.name||'').toLowerCase().includes(q)||
     String(c.package_name||'').toLowerCase().includes(q)||
     String(c.address||'').toLowerCase().includes(q));
-  $('customerrows').innerHTML=list.map(c=>
-    '<tr><td>'+esc(c.name)+'<br><small>'+esc(c.phone||'-')+' • '+esc(c.address||'-')+'</small></td>'+
+  $('customerrows').innerHTML=list.map((c,idx)=>
+    '<tr><td>'+(idx+1)+'</td><td>'+esc(c.name)+'<br><small>'+esc(c.phone||'-')+' • '+esc(c.address||'-')+'</small></td>'+
     '<td>'+esc(c.package_name||'-')+'</td><td>'+money(c.monthly_fee)+'</td>'+
     '<td>'+(c.status==='active'?'Aktif':'Nonaktif')+'</td><td>'+
     '<button type="button" class="small" onclick="editCustomer('+c.id+')">Edit</button>'+
     '<button type="button" class="small danger" onclick="deleteCustomer('+c.id+')">Hapus</button></td></tr>'
   ).join('');
+}
+function renderPayments(){
+  const q=($('psearch')?.value||'').trim().toLowerCase();
+  const list=payments.slice(0,200).filter(p=>{
+    if(!q)return true;
+    const stText=isPaid(p)?'lunas':'belum bayar tunggakan';
+    const bln=payBulan(p)||'';
+    const blnLabel=labelBulan(bln).toLowerCase();
+    return String(p.customer_name||'').toLowerCase().includes(q)||
+      String(p.payment_date||'').toLowerCase().includes(q)||
+      bln.toLowerCase().includes(q)||
+      blnLabel.includes(q)||
+      stText.includes(q)||
+      String(p.method||'').toLowerCase().includes(q)||
+      String(p.notes||'').toLowerCase().includes(q);
+  });
+  if(!list.length){
+    $('paymentrows').innerHTML='<tr><td colspan="5"><small>Tidak ada riwayat pembayaran yang cocok.</small></td></tr>';
+    return;
+  }
+  $('paymentrows').innerHTML=list.map((p,idx)=>{
+    const stLabel=isPaid(p)?'<span class="badge-ok">Lunas</span>':'<span class="badge-due">Belum Bayar</span>';
+    return '<tr><td>'+(idx+1)+'</td><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+
+      '<br><small>Bulan '+esc(payBulan(p)||'-')+' • '+stLabel+' • '+esc(p.method||'Cash')+'</small></td>'+
+      '<td>'+money(p.amount)+'</td><td><button type="button" class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td></tr>';
+  }).join('');
 }
 function renderExpenses(){
   const monthExpList=expenses.filter(x=>expBulan(x)===monthNow);
@@ -483,6 +512,7 @@ function render(){
   ).join('');
   if(curCust)$('paycustomer').value=curCust;
   renderCustomers();
+  renderPayments();
   renderExpenses();
   $('packagerows').innerHTML=packages.map(p=>
     '<div class="card"><b>'+esc(p.name)+'</b>'+(p.speed?' • <small>'+esc(p.speed)+'</small>':'')+' • '+money(p.monthly_fee)+
@@ -490,17 +520,11 @@ function render(){
     '<br><button type="button" class="small" onclick="editPackage('+p.id+')">Edit</button>'+
     '<button type="button" class="small danger" onclick="deletePackage('+p.id+')">Hapus</button></div>'
   ).join('');
-  $('paymentrows').innerHTML=payments.slice(0,100).map(p=>{
-    const stLabel=isPaid(p)?'<span class="badge-ok">Lunas</span>':'<span class="badge-due">Belum Bayar</span>';
-    return '<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+
-      '<br><small>Bulan '+esc(payBulan(p)||'-')+' • '+stLabel+' • '+esc(p.method||'Cash')+'</small></td>'+
-      '<td>'+money(p.amount)+'</td><td><button type="button" class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td></tr>';
-  }).join('');
-  $('dashdue').innerHTML=dueList.length?dueList.map(c=>{
+  $('dashdue').innerHTML=dueList.length?dueList.map((c,idx)=>{
     const pkg=packages.find(p=>p.name===c.package_name);
     const subText=pkg?.speed?esc(pkg.speed):(c.package_name?esc(c.package_name):money(c.monthly_fee||0));
     const isArrears=payments.some(p=>Number(p.customer_id)===Number(c.id)&&!isPaid(p)&&!paidSet.has(Number(c.id)));
-    return '<div class="due-item"><div><div class="due-name">'+esc(c.name)+'</div><div class="due-pkg">'+subText+'</div></div>'+
+    return '<div class="due-item"><div class="due-left"><div class="due-num">'+(idx+1)+'.</div><div><div class="due-name">'+esc(c.name)+'</div><div class="due-pkg">'+subText+'</div></div></div>'+
       '<div class="due-actions"><span class="pill-status '+(isArrears?'pill-tunggakan':'pill-belum')+'">'+
       (isArrears?'Tunggakan':'Belum Bayar')+'</span>'+
       '<button type="button" class="warn-link" onclick="sendReminderById('+c.id+')">🕒 Kirim Peringatan</button>'+
@@ -632,14 +656,14 @@ async function loadArrears(){
       $('arrearrows').innerHTML='<p class="badge-ok">Tidak ada tunggakan pada bulan '+esc(labelBulan(m))+' (semua lunas).</p>';
       return;
     }
-    const rows=list.map(c=>
-      '<tr><td>'+esc(c.name)+'<br><small>'+money(c.monthly_fee)+'/bln</small></td>'+
+    const rows=list.map((c,idx)=>
+      '<tr><td>'+(idx+1)+'</td><td>'+esc(c.name)+'<br><small>'+money(c.monthly_fee)+'/bln</small></td>'+
       '<td>'+esc(c.package_name||'-')+'</td><td><b>'+Number(c.months_count||1)+' bln</b><br>'+
       '<small class="badge-due">'+esc((c.unpaid_months||[]).join(', '))+'</small></td>'+
       '<td><b class="badge-due">'+money(c.total_due||c.monthly_fee)+'</b></td></tr>'
     ).join('');
     $('arrearrows').innerHTML='<p><small>Total tunggakan: <b class="badge-due">'+money(d.total_arrears||0)+'</b></small></p>'+
-      '<div class="wrap"><table><tr><th>Nama</th><th>Paket</th><th>Bulan</th><th>Total</th></tr>'+rows+'</table></div>';
+      '<div class="wrap"><table><tr><th>No</th><th>Nama</th><th>Paket</th><th>Bulan</th><th>Total</th></tr>'+rows+'</table></div>';
   }catch(e){$('arrearrows').textContent=e.message;}
 }
 async function loadReport(){
@@ -1216,12 +1240,10 @@ async function apiHandler(req,env,url){
       if(!/^\d{4}-\d{2}$/.test(m))continue;
       const cid=Number(p.customer_id);
 
-      // Mulai rantai tagihan dari bulan catatan paling awal pelanggan tersebut
       if(!minMonthByCust.has(cid)||m<minMonthByCust.get(cid)){
         minMonthByCust.set(cid,m);
       }
 
-      // Bulan yang sudah dibayar lunas (status bukan 'unpaid') masuk paidSet
       if((p.status||'paid')!=='unpaid'){
         if(!paidByCust.has(cid))paidByCust.set(cid,new Set());
         paidByCust.get(cid).add(m);
@@ -1237,8 +1259,6 @@ async function apiHandler(req,env,url){
       const months=monthRange(startMonth,targetMonth);
       const paidSet=paidByCust.get(cid)||new Set();
 
-      // Setiap bulan dari startMonth s.d. targetMonth yang belum lunas terakumulasi;
-      // begitu bulan tertentu dibayar lunas, bulan tersebut otomatis hilang dari daftar.
       const unpaidMonths=months.filter(m=>!paidSet.has(m));
 
       if(unpaidMonths.length>0){
