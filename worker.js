@@ -259,7 +259,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <div class="grid">
           <div>
             <label>Periode tagihan</label>
-            <select id="invperiod" required></select>
+            <input id="invperiod" type="month" required>
           </div>
           <div>
             <label>Biaya tagihan (Rupiah)</label>
@@ -338,6 +338,7 @@ $('arrearmonth').value=monthNow;
 $('reportmonth').value=monthNow;
 $('invdue').value=today;
 $('invpaydate').value=today;
+$('invperiod').value=monthNow;
 
 const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -369,21 +370,7 @@ function isiPilihanBulan(){
   $('paymonth').innerHTML=opts.join('');
   $('paymonth').value=monthNow;
 }
-function isiPilihanPeriodeInvoice(){
-  const [y0,m0]=monthNow.split('-').map(Number);
-  const opts=[];
-  for(let offset=-12;offset<=6;offset++){
-    let y=y0,m=m0+offset;
-    while(m<1){m+=12;y--;}
-    while(m>12){m-=12;y++;}
-    const lbl=NAMA_BULAN[m-1]+' '+y;
-    opts.push('<option value="'+lbl+'">'+lbl+'</option>');
-  }
-  $('invperiod').innerHTML=opts.join('');
-  $('invperiod').value=NAMA_BULAN[new Date().getMonth()]+' '+new Date().getFullYear();
-}
 isiPilihanBulan();
-isiPilihanPeriodeInvoice();
 
 function toggleNav(){$('mainnav').classList.toggle('hidden');}
 
@@ -933,7 +920,7 @@ async function createInvoiceImage(data){
 
   canvasText(ctx,'Periode Tagihan',155,876,34,'#111827');
   canvasText(ctx,':',465,876,34,'#111827','bold');
-  canvasText(ctx,data.period,510,876,34,'#111827','bold');
+  canvasText(ctx,labelBulan(data.period),510,876,34,'#111827','bold');
 
   canvasText(ctx,'Biaya Tagihan',155,942,35,'#111827');
   canvasText(ctx,':',465,942,35,'#111827','bold');
@@ -1068,7 +1055,7 @@ function downloadInvoice(){
 }
 function sendInvoiceWA(){
   const name=$('invname').value.trim()||'Pelanggan';
-  const period=$('invperiod').value.trim()||'-';
+  const period=labelBulan($('invperiod').value.trim()||monthNow);
   const amount=money(Number($('invamount').value||0));
   const status=$('invstatus').value||'LUNAS';
   const isLunas=String(status).toUpperCase()==='LUNAS';
@@ -1090,7 +1077,7 @@ function resetInvoice(){
   $('invoiceform').reset();
   $('invdue').value=today;
   $('invpaydate').value=today;
-  isiPilihanPeriodeInvoice();
+  $('invperiod').value=monthNow;
   $('invstatus').value='LUNAS';
   $('invmethod').value='CASH';
   syncInvoiceStatusUI();
