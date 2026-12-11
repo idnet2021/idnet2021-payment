@@ -65,6 +65,7 @@ button{background:var(--teal);color:#fff;border:0;font-weight:700;cursor:pointer
 button.small{width:auto;padding:6px 10px;font-size:12px;margin:2px 4px 2px 0;border-radius:8px}
 .secondary{background:#475569}
 .danger{background:#dc2626}
+.amber-btn{background:#d97706}
 .wa-btn{background:#16a34a}
 .hidden{display:none!important}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
@@ -101,6 +102,9 @@ td,th{padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-a
 .wrap{overflow:auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{color:#dc2626;font-weight:700}
 .field-label{display:block;font-size:12.5px;font-weight:700;color:#334155;margin:6px 0 0}
+.toolbar-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px}
+.toolbar-row input{flex:1;min-width:200px;margin:0}
+.toolbar-row button{width:auto;margin:0}
 .site-footer{position:fixed;left:0;right:0;bottom:0;background:#e5ecf5;border-top:1px solid #cbd5e1;padding:8px 14px;z-index:20}
 .footer-inner{max-width:960px;margin:auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#475569}
 .online-dot{color:#16a34a;font-weight:700}
@@ -217,7 +221,10 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <button id="csavebtn">Simpan pelanggan</button>
         <button type="button" class="secondary" onclick="resetCustomer()">Batal</button>
       </form>
-      <input id="csearch" placeholder="Cari ID, nama, paket, atau alamat..." oninput="renderCustomers()">
+      <div class="toolbar-row">
+        <input id="csearch" placeholder="Cari ID, nama, paket, atau alamat..." oninput="renderCustomers()">
+        <button type="button" id="regenallbtn" class="amber-btn" onclick="regenerateAllCodes()">🎲 Acak Ulang Semua ID</button>
+      </div>
       <div class="wrap"><table><thead><tr><th>No</th><th>ID & Nama</th><th>Paket</th><th>Biaya</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="customerrows"></tbody></table></div>
     </section>
 
@@ -536,6 +543,23 @@ async function refresh(){
   render();
   await loadArrears();
   await loadReport();
+}
+async function regenerateAllCodes(){
+  if(!confirm('Acak ulang semua ID pelanggan yang sudah ada menjadi kode unik baru?'))return;
+  const btn=$('regenallbtn');
+  btn.disabled=true;
+  const prevText=btn.textContent;
+  btn.textContent='Mengacak ID...';
+  try{
+    const res=await api('/customers/regenerate-codes',{method:'POST'});
+    await refresh();
+    alert('Berhasil mengacak ulang '+(res.updated||0)+' ID pelanggan.');
+  }catch(e){
+    alert(e.message);
+  }finally{
+    btn.disabled=false;
+    btn.textContent=prevText;
+  }
 }
 function sendReminderById(id){
   const c=customers.find(x=>Number(x.id)===Number(id));
@@ -1755,6 +1779,22 @@ async function apiHandler(req,env,url){
       payments:pay.results,
       expenses:exp.results
     });
+  }
+
+  if(path==='/customers/regenerate-codes'&&method==='POST'){
+    const rows=(await db.prepare('SELECT id FROM customers').all()).results||[];
+    const used=new Set();
+    const statements=[];
+    for(const r of rows){
+      let code=generateCustomCustomerCode();
+      while(used.has(code)){
+        code=generateCustomCustomerCode();
+      }
+      used.add(code);
+      statements.push(db.prepare('UPDATE customers SET customer_code=? WHERE id=?').bind(code,Number(r.id)));
+    }
+    if(statements.length)await db.batch(statements);
+    return json({ok:true,updated:statements.length});
   }
 
   if(path==='/customers'&&(method==='POST'||method==='PUT')){
