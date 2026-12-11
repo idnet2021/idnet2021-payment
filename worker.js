@@ -74,6 +74,10 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 .invoice-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .invoice-actions button{margin:0}
 .download-btn{background:#2563eb}
+.share-box{margin-top:12px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px}
+.share-row{display:flex;gap:8px;align-items:center;margin-top:6px}
+.share-row input{margin:0;flex:1;font-size:12.5px;background:#f8fafc}
+.share-row button{width:auto;margin:0;padding:10px 14px;white-space:nowrap}
 .preview-box{margin-top:18px;background:#f1f5f9;padding:12px;border-radius:12px}
 .preview-box img{width:100%;height:auto;display:block;border-radius:8px;box-shadow:0 4px 14px rgba(15,23,42,.12)}
 .preview-title{font-weight:800;margin:5px 0 10px}
@@ -239,7 +243,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     <!-- MENU INPUT & CETAK TAGIHAN JPG -->
     <section id="invoice" class="panel hidden">
       <h3>📄 Input & Cetak Tagihan Internet JPG</h3>
-      <p><small>Pilih pelanggan untuk mengisi otomatis atau ketik manual, lalu buat gambar JPG untuk dikirim ke WhatsApp.</small></p>
+      <p><small>Pilih pelanggan untuk mengisi otomatis atau ketik manual, lalu buat gambar JPG & link preview untuk dikirim ke WhatsApp.</small></p>
 
       <form id="invoiceform" class="invoice-form">
         <label>Ambil data dari pelanggan (opsional)</label>
@@ -304,6 +308,14 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <div id="invoicepreview" class="preview-box hidden">
         <div class="preview-title">Hasil Tagihan JPG:</div>
         <img id="invoiceimage" alt="Preview tagihan IDNET2021">
+        <div class="share-box">
+          <label style="margin:0;font-size:12.5px;font-weight:700;color:#334155">Link Preview untuk Pelanggan:</label>
+          <div class="share-row">
+            <input id="invoiceshareurl" type="text" readonly placeholder="Membuat link preview...">
+            <button type="button" class="secondary" onclick="copyShareUrl()">Salin Link</button>
+          </div>
+          <small id="invoicesharestatus">Link akan siap dibagikan ke pelanggan.</small>
+        </div>
         <div class="invoice-actions">
           <button type="button" class="download-btn" onclick="downloadInvoice()">⬇ Download JPG</button>
           <button type="button" class="wa-btn" onclick="sendInvoiceWA()">💬 Kirim Pesan WA</button>
@@ -311,7 +323,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <div class="invoice-actions">
           <button type="button" class="secondary" onclick="resetInvoice()">Buat Tagihan Baru</button>
         </div>
-        <p><small>Setelah mengunduh JPG, buka chat WhatsApp pelanggan lalu lampirkan gambar yang baru diunduh.</small></p>
+        <p><small>Pelanggan cukup klik link preview di WhatsApp untuk melihat gambar tagihan langsung di browser.</small></p>
       </div>
     </section>
   </section>
@@ -328,6 +340,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 const $=id=>document.getElementById(id);
 let customers=[],packages=[],payments=[],expenses=[];
 let invoiceBlob=null;
+let lastShareUrl='';
 const today=new Date().toISOString().slice(0,10);
 const monthNow=today.slice(0,7);
 const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -1003,6 +1016,24 @@ async function createInvoiceImage(data){
   });
 }
 
+async function createShareLink(data){
+  const res=await api('/invoice-shares',{
+    method:'POST',
+    body:JSON.stringify({
+      name:data.name,
+      address:data.address,
+      phone:data.phone||'-',
+      period:data.period,
+      amount:Number(data.amount),
+      status:data.status,
+      method:data.method||'',
+      pay_date:data.payDate||'',
+      due_date:data.due||''
+    })
+  });
+  return res.share_url||'';
+}
+
 $('invoiceform').addEventListener('submit',async e=>{
   e.preventDefault();
   const statusVal=$('invstatus').value;
@@ -1025,12 +1056,22 @@ $('invoiceform').addEventListener('submit',async e=>{
   const btn=$('invoiceform').querySelector('button[type="submit"]');
   btn.disabled=true;
   btn.textContent='Sedang membuat JPG...';
+  lastShareUrl='';
+  $('invoiceshareurl').value='';
+  $('invoicesharestatus').textContent='Menyimpan link preview...';
   try{
     if(invoiceBlob?.url)URL.revokeObjectURL(invoiceBlob.url);
     invoiceBlob=await createInvoiceImage(data);
     $('invoiceimage').src=invoiceBlob.url;
     $('invoicepreview').classList.remove('hidden');
     $('invoicepreview').scrollIntoView({behavior:'smooth',block:'start'});
+    try{
+      lastShareUrl=await createShareLink(data);
+      $('invoiceshareurl').value=lastShareUrl;
+      $('invoicesharestatus').textContent='Link siap disalin atau dikirim ke WhatsApp.';
+    }catch(shareErr){
+      $('invoicesharestatus').textContent='Gagal membuat link: '+(shareErr.message||'Coba lagi');
+    }
   }catch(err){
     alert(err.message||'Gagal membuat gambar.');
   }finally{
@@ -1039,6 +1080,21 @@ $('invoiceform').addEventListener('submit',async e=>{
   }
 });
 
+async function copyShareUrl(){
+  const val=$('invoiceshareurl').value.trim()||lastShareUrl;
+  if(!val){
+    alert('Link preview belum tersedia.');
+    return;
+  }
+  try{
+    await navigator.clipboard.writeText(val);
+    $('invoicesharestatus').textContent='Link preview berhasil disalin!';
+  }catch(e){
+    $('invoiceshareurl').select();
+    document.execCommand('copy');
+    $('invoicesharestatus').textContent='Link preview berhasil disalin!';
+  }
+}
 function downloadInvoice(){
   if(!invoiceBlob?.url){
     alert('Buat gambar tagihan terlebih dahulu.');
@@ -1062,13 +1118,16 @@ function sendInvoiceWA(){
   const infoBaris=isLunas
     ?('• Tanggal Bayar: '+formatTanggal($('invpaydate').value)+'\\n• Metode: '+($('invmethod').value||'CASH'))
     :('• Jatuh Tempo: '+formatTanggal($('invdue').value));
+  const linkVal=$('invoiceshareurl').value.trim()||lastShareUrl;
+  const linkBaris=linkVal?('\\n• Lihat Tagihan JPG: '+linkVal):'';
   const phone=String($('invphone').value||'').replace(/\\D/g,'').replace(/^0/,'62');
   const text=encodeURIComponent(
     'Halo '+name+', berikut informasi tagihan internet IDNET2021:\\n'+
     '• Periode: '+period+'\\n'+
     '• Total: '+amount+'\\n'+
     '• Status: '+status+'\\n'+
-    infoBaris
+    infoBaris+
+    linkBaris
   );
   if(phone)window.open('https://wa.me/'+phone+'?text='+text,'_blank','noopener');
   else window.open('https://wa.me/?text='+text,'_blank','noopener');
@@ -1081,6 +1140,9 @@ function resetInvoice(){
   $('invstatus').value='LUNAS';
   $('invmethod').value='CASH';
   syncInvoiceStatusUI();
+  lastShareUrl='';
+  $('invoiceshareurl').value='';
+  $('invoicesharestatus').textContent='Link akan siap dibagikan ke pelanggan.';
   $('invoicepreview').classList.add('hidden');
   $('invoiceimage').removeAttribute('src');
   if(invoiceBlob?.url)URL.revokeObjectURL(invoiceBlob.url);
@@ -1118,6 +1180,306 @@ initialize();
 </script>
 </body>
 </html>`;
+
+function renderSharePage(record){
+  const safeName=String(record.name||'Pelanggan').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const payload=JSON.stringify({
+    name:record.name||'',
+    address:record.address||'',
+    phone:record.phone||'-',
+    period:record.period||'',
+    amount:Number(record.amount||0),
+    status:record.status||'BELUM BAYAR',
+    method:record.method||'CASH',
+    payDate:record.pay_date||'',
+    due:record.due_date||''
+  }).replace(/</g,'\\u003c');
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Tagihan Internet IDNET2021 - ${safeName}">
+<meta property="og:description" content="Lihat rincian tagihan internet IDNET2021 atas nama ${safeName}.">
+<title>Tagihan IDNET2021 - ${safeName}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#eef3f9;font-family:'Segoe UI',Roboto,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:16px}
+.box{width:100%;max-width:540px;background:#fff;border-radius:16px;padding:14px;box-shadow:0 8px 24px rgba(15,23,42,.1);border:1px solid #e2e8f0}
+.title{font-size:15px;font-weight:800;color:#0f172a;margin-bottom:10px;text-align:center}
+img{width:100%;height:auto;display:block;border-radius:10px;box-shadow:0 4px 12px rgba(15,23,42,.08)}
+.btn{display:block;width:100%;margin-top:12px;padding:12px 14px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:14px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+.status{font-size:12.5px;color:#64748b;text-align:center;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="title">Tagihan Internet IDNET2021</div>
+  <img id="imgOut" alt="Tagihan IDNET2021">
+  <a id="dlBtn" class="btn" download="Tagihan_IDNET2021.jpg">⬇ Simpan Gambar JPG</a>
+  <div id="stText" class="status">Menyiapkan gambar tagihan...</div>
+</div>
+<script>
+const INV_DATA=${payload};
+const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
+function labelBulan(ym){
+  if(!/^\\d{4}-\\d{2}$/.test(ym||''))return ym||'-';
+  const [y,m]=ym.split('-').map(Number);
+  return (NAMA_BULAN[m-1]||m)+' '+y;
+}
+function formatTanggal(value){
+  if(!value)return '-';
+  const d=new Date(value+'T00:00:00');
+  if(isNaN(d))return value;
+  return d.getDate()+' '+NAMA_BULAN[d.getMonth()]+' '+d.getFullYear();
+}
+function roundedRect(ctx,x,y,w,h,r,fill,stroke){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.stroke();}
+}
+function canvasText(ctx,text,x,y,size,color,weight='normal',align='left'){
+  ctx.font=weight+' '+size+'px Arial';
+  ctx.fillStyle=color;
+  ctx.textAlign=align;
+  ctx.textBaseline='middle';
+  ctx.fillText(String(text),x,y);
+}
+function drawClockIcon(ctx,cx,cy,r,color){
+  ctx.save();
+  ctx.strokeStyle=color;
+  ctx.fillStyle=color;
+  ctx.lineWidth=8;
+  ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.arc(cx,cy,r,0,Math.PI*2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx,cy-r*0.62);
+  ctx.lineTo(cx,cy);
+  ctx.lineTo(cx+r*0.48,cy);
+  ctx.stroke();
+  ctx.restore();
+}
+function loadLogo(){
+  return new Promise(resolve=>{
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=()=>resolve(img);
+    img.onerror=()=>resolve(null);
+    img.src='https://raw.githubusercontent.com/idnet2021/idnet2021-payment/refs/heads/main/file_0000000030a08207894fe9bb284b3744.png';
+  });
+}
+(async function(){
+  const data=INV_DATA;
+  const isLunas=String(data.status||'').toUpperCase()==='LUNAS';
+  const canvasH=isLunas?1680:1650;
+  const canvas=document.createElement('canvas');
+  canvas.width=1024;
+  canvas.height=canvasH;
+  const ctx=canvas.getContext('2d');
+
+  const bg=ctx.createLinearGradient(0,0,0,canvasH);
+  bg.addColorStop(0,'#ffffff');
+  bg.addColorStop(1,'#eaf5ff');
+  ctx.fillStyle=bg;
+  ctx.fillRect(0,0,1024,canvasH);
+
+  const head=ctx.createLinearGradient(0,0,1024,250);
+  head.addColorStop(0,'#063875');
+  head.addColorStop(.55,'#0757bd');
+  head.addColorStop(1,'#0789ec');
+  ctx.fillStyle=head;
+  ctx.fillRect(0,0,1024,250);
+
+  const logo=await loadLogo();
+  if(logo){
+    const maxW=520,maxH=150;
+    const ratio=Math.min(maxW/logo.width,maxH/logo.height);
+    ctx.drawImage(logo,40,40,logo.width*ratio,logo.height*ratio);
+  }else{
+    canvasText(ctx,'IDNET2021',55,105,65,'#ffffff','bold');
+  }
+
+  ctx.fillStyle='rgba(255,255,255,.8)';
+  ctx.fillRect(605,45,3,135);
+  canvasText(ctx,'Payment Billing',650,85,43,'#ffffff','bold');
+  canvasText(ctx,'Tagihan Internet Anda',650,140,29,'#ffffff','normal');
+
+  ctx.beginPath();
+  ctx.moveTo(0,220);
+  ctx.bezierCurveTo(260,265,620,195,1024,225);
+  ctx.lineTo(1024,285);
+  ctx.bezierCurveTo(620,250,260,310,0,275);
+  ctx.closePath();
+  ctx.fillStyle='#08b9f2';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(0,265);
+  ctx.bezierCurveTo(300,305,650,250,1024,270);
+  ctx.lineTo(1024,300);
+  ctx.bezierCurveTo(650,285,300,335,0,300);
+  ctx.closePath();
+  ctx.fillStyle='#d9f3ff';
+  ctx.fill();
+
+  roundedRect(ctx,32,330,960,380,28,'#ffffff','#9cc9ed');
+  const blue=ctx.createLinearGradient(32,330,992,430);
+  blue.addColorStop(0,'#0750b5');
+  blue.addColorStop(1,'#0788ed');
+  roundedRect(ctx,32,330,960,96,28,blue,null);
+  ctx.fillStyle=blue;
+  ctx.fillRect(32,396,960,30);
+  canvasText(ctx,'●',95,378,44,'#ffffff','bold','center');
+  canvasText(ctx,'Informasi Pelanggan',165,378,42,'#ffffff','bold');
+
+  const rows=[['Nama',data.name],['Alamat',data.address],['No. Telp',data.phone||'-']];
+  const rowY=[480,568,658];
+  rows.forEach((r,i)=>{
+    if(i>0){
+      ctx.beginPath();
+      ctx.moveTo(65,rowY[i]-40);
+      ctx.lineTo(965,rowY[i]-40);
+      ctx.strokeStyle='#dce9f5';
+      ctx.lineWidth=2;
+      ctx.stroke();
+    }
+    canvasText(ctx,r[0],155,rowY[i],35,'#111827','normal');
+    canvasText(ctx,':',365,rowY[i],35,'#111827','bold');
+    if(i===1){
+      ctx.font='31px Arial';
+      const words=String(r[1]).split(' ');
+      let line='',lines=[];
+      words.forEach(word=>{
+        const test=line?line+' '+word:word;
+        if(ctx.measureText(test).width>540&&line){lines.push(line);line=word;}
+        else line=test;
+      });
+      if(line)lines.push(line);
+      lines.slice(0,2).forEach((v,j)=>canvasText(ctx,v,415,rowY[i]-15+j*40,31,'#111827','normal'));
+    }else{
+      canvasText(ctx,r[1],415,rowY[i],34,'#111827','normal');
+    }
+  });
+
+  roundedRect(ctx,32,740,960,295,28,'#ffffff','#9cc9ed');
+  const detail=ctx.createLinearGradient(32,740,992,835);
+  detail.addColorStop(0,'#0750b5');
+  detail.addColorStop(1,'#0788ed');
+  roundedRect(ctx,32,740,960,88,26,detail,null);
+  ctx.fillStyle=detail;
+  ctx.fillRect(32,798,960,30);
+  canvasText(ctx,'▤',95,784,48,'#ffffff','bold','center');
+  canvasText(ctx,'Rincian Tagihan',165,784,42,'#ffffff','bold');
+
+  canvasText(ctx,'Periode Tagihan',155,876,34,'#111827');
+  canvasText(ctx,':',465,876,34,'#111827','bold');
+  canvasText(ctx,labelBulan(data.period),510,876,34,'#111827','bold');
+
+  canvasText(ctx,'Biaya Tagihan',155,942,35,'#111827');
+  canvasText(ctx,':',465,942,35,'#111827','bold');
+  canvasText(ctx,money(data.amount),960,942,37,'#111827','bold','right');
+
+  const totalGrad=ctx.createLinearGradient(32,976,992,1035);
+  totalGrad.addColorStop(0,'#b9e0ff');
+  totalGrad.addColorStop(1,'#d8edff');
+  roundedRect(ctx,35,976,954,56,0,totalGrad,null);
+  canvasText(ctx,'Total Tagihan',72,1004,38,'#063875','bold');
+  roundedRect(ctx,600,981,375,46,14,'#063875',null);
+  canvasText(ctx,money(data.amount),955,1004,37,'#ffffff','bold','right');
+
+  if(isLunas){
+    const stPillGrad=ctx.createLinearGradient(70,1105,954,1215);
+    stPillGrad.addColorStop(0,'#15803d');
+    stPillGrad.addColorStop(1,'#22c55e');
+    roundedRect(ctx,32,1055,960,235,26,'#e8f8ec','#16a34a');
+    canvasText(ctx,'Status Pembayaran',512,1088,34,'#15803d','bold','center');
+    roundedRect(ctx,72,1112,880,104,24,stPillGrad,null);
+    canvasText(ctx,'LUNAS',512,1166,76,'#ffffff','bold','center');
+    canvasText(ctx,'Tanggal Pembayaran : '+formatTanggal(data.payDate),512,1252,32,'#111827','bold','center');
+
+    roundedRect(ctx,32,1305,960,145,24,'#fff1f2','#ef4444');
+    canvasText(ctx,'Metode Pembayaran',512,1336,33,'#0f294a','bold','center');
+    roundedRect(ctx,255,1362,514,68,24,'#063875',null);
+    canvasText(ctx,String(data.method||'CASH').toUpperCase(),512,1397,42,'#ffffff','bold','center');
+  }else{
+    const stPillGrad=ctx.createLinearGradient(70,1095,954,1205);
+    stPillGrad.addColorStop(0,'#b91c1c');
+    stPillGrad.addColorStop(1,'#ef4444');
+    roundedRect(ctx,32,1055,960,185,26,'#fff1f2','#ef4444');
+    canvasText(ctx,'Status Pembayaran',512,1088,34,'#b91c1c','bold','center');
+    roundedRect(ctx,72,1112,880,104,24,stPillGrad,null);
+    canvasText(ctx,String(data.status||'BELUM BAYAR').toUpperCase(),512,1166,68,'#ffffff','bold','center');
+
+    roundedRect(ctx,32,1260,960,175,25,'#ffe5e5','#ef4444');
+    drawClockIcon(ctx,135,1348,48,'#dc2626');
+    ctx.fillStyle='#dc2626';
+    ctx.fillRect(235,1288,3,120);
+    canvasText(ctx,'Tanggal Jatuh Tempo',285,1318,34,'#111827','bold');
+    canvasText(ctx,formatTanggal(data.due),285,1378,46,'#b91c1c','bold');
+  }
+
+  const footTop=isLunas?1470:1455;
+  const footH=canvasH-footTop;
+  const foot=ctx.createLinearGradient(0,footTop-20,1024,canvasH);
+  foot.addColorStop(0,'#063875');
+  foot.addColorStop(.6,'#075fc7');
+  foot.addColorStop(1,'#00a8e8');
+  ctx.fillStyle=foot;
+  ctx.fillRect(0,footTop,1024,footH);
+
+  ctx.beginPath();
+  ctx.moveTo(0,footTop);
+  ctx.bezierCurveTo(250,footTop-45,650,footTop+45,1024,footTop-10);
+  ctx.lineTo(1024,footTop+40);
+  ctx.bezierCurveTo(650,footTop+85,250,footTop,0,footTop+48);
+  ctx.closePath();
+  ctx.fillStyle='#12c6f2';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(0,footTop+38);
+  ctx.bezierCurveTo(250,footTop-5,650,footTop+75,1024,footTop+28);
+  ctx.lineTo(1024,footTop+65);
+  ctx.bezierCurveTo(650,footTop+108,250,footTop+38,0,footTop+82);
+  ctx.closePath();
+  ctx.fillStyle='#d9f3ff';
+  ctx.fill();
+
+  canvasText(ctx,'Terima kasih telah menggunakan layanan',512,footTop+115,32,'#ffffff','bold','center');
+  canvasText(ctx,'internet dari IDNet 2021',512,footTop+160,32,'#ffffff','bold','center');
+
+  canvas.toBlob(blob=>{
+    if(!blob){
+      document.getElementById('stText').textContent='Gagal memuat gambar.';
+      return;
+    }
+    const url=URL.createObjectURL(blob);
+    document.getElementById('imgOut').src=url;
+    const btn=document.getElementById('dlBtn');
+    btn.href=url;
+    btn.download='Tagihan_IDNET2021_'+String(data.name||'pelanggan').replace(/[^a-z0-9_-]/gi,'_')+'.jpg';
+    document.getElementById('stText').textContent='Tekan dan tahan gambar untuk menyimpan atau klik tombol di atas.';
+  },'image/jpeg',.95);
+})();
+</script>
+</body>
+</html>`;
+}
+
+function makeShareCode(){
+  const bytes=crypto.getRandomValues(new Uint8Array(6));
+  return b64(bytes).toLowerCase();
+}
 
 function json(data,status=200,headers={}){
   return new Response(JSON.stringify(data),{
@@ -1198,7 +1560,8 @@ async function ensureSchema(db){
     db.prepare("CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT, address TEXT, package_name TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, start_month TEXT, status TEXT NOT NULL DEFAULT 'active')"),
     db.prepare('CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, speed TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, description TEXT)'),
     db.prepare("CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL, amount INTEGER NOT NULL, payment_date TEXT NOT NULL, billing_month TEXT, status TEXT NOT NULL DEFAULT 'paid', method TEXT NOT NULL DEFAULT 'Cash', notes TEXT)"),
-    db.prepare('CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, amount INTEGER NOT NULL, expense_date TEXT NOT NULL, notes TEXT)')
+    db.prepare('CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, amount INTEGER NOT NULL, expense_date TEXT NOT NULL, notes TEXT)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS invoice_shares (code TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT NOT NULL, phone TEXT, period TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, method TEXT, pay_date TEXT, due_date TEXT, created_at TEXT NOT NULL)')
   ]);
   const custCols=(await db.prepare('PRAGMA table_info(customers)').all()).results||[];
   if(!custCols.some(c=>c.name==='start_month'))await db.prepare('ALTER TABLE customers ADD COLUMN start_month TEXT').run();
@@ -1254,6 +1617,32 @@ async function apiHandler(req,env,url){
     return await checkToken(req,authSecret)?json({ok:true}):json({error:'Login diperlukan.'},401);
   }
   if(!await checkToken(req,authSecret))return json({error:'Silakan login kembali.'},401);
+
+  if(path==='/invoice-shares'&&method==='POST'){
+    const b=await req.json();
+    const name=String(b.name||'').trim();
+    const address=String(b.address||'').trim();
+    const period=String(b.period||'').trim();
+    const amount=Number(b.amount||0);
+    if(!name||!address||!period||amount<=0)return json({error:'Data tagihan tidak lengkap.'},400);
+    const code=makeShareCode();
+    await db.prepare('INSERT INTO invoice_shares(code,name,address,phone,period,amount,status,method,pay_date,due_date,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(
+        code,
+        name,
+        address,
+        String(b.phone||'-').trim()||'-',
+        period,
+        amount,
+        String(b.status||'BELUM BAYAR').trim()||'BELUM BAYAR',
+        String(b.method||'').trim(),
+        String(b.pay_date||'').trim(),
+        String(b.due_date||'').trim(),
+        new Date().toISOString()
+      ).run();
+    const shareUrl=url.origin+'/i/'+code;
+    return json({ok:true,code,share_url:shareUrl});
+  }
 
   if(path==='/data'&&method==='GET'){
     const [c,p,pay,exp]=await Promise.all([
@@ -1438,6 +1827,21 @@ export default {
     if(url.pathname.startsWith('/api/')){
       try{return await apiHandler(request,env,url);}
       catch(e){return json({error:String(e?.message||e)},500);}
+    }
+    if(request.method==='GET'&&url.pathname.startsWith('/i/')){
+      const code=url.pathname.slice(3).trim();
+      const db=env.IDNET_DB||env.DB;
+      if(!db||!code)return new Response('Link tidak ditemukan.',{status:404,headers:{'content-type':'text/plain; charset=UTF-8'}});
+      await ensureSchema(db);
+      const row=await db.prepare('SELECT * FROM invoice_shares WHERE code=?').bind(code).first();
+      if(!row)return new Response('Link tagihan tidak ditemukan atau sudah kedaluwarsa.',{status:404,headers:{'content-type':'text/plain; charset=UTF-8'}});
+      return new Response(renderSharePage(row),{
+        headers:{
+          'content-type':'text/html; charset=UTF-8',
+          'x-content-type-options':'nosniff',
+          'referrer-policy':'same-origin'
+        }
+      });
     }
     return new Response(html,{
       headers:{
