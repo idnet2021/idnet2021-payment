@@ -3,6 +3,11 @@ const dec = new TextDecoder();
 const FALLBACK_SECRET = 'idnet2021-fallback-secret-sementara';
 const GITHUB_ASSET_BASE = 'https://raw.githubusercontent.com/idnet2021/idnet2021-payment/main';
 
+/* KUSTOMISASI FORMAT ID PELANGGAN OTOMATIS (BISA DIUBAH SESUAI SELERA) */
+const ID_PREFIX = 'IDN-';
+const ID_RAND_LEN = 6;
+const ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
 const WEB_MANIFEST = {
   name: 'IDNET2021 - Internet Solution',
   short_name: 'IDNET2021',
@@ -28,7 +33,7 @@ const ICON_ASSET_PATHS = new Set([
 const FAVICON_HEAD_TAGS = `<link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#ffffff">`;
@@ -199,8 +204,8 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <h3>Data Pelanggan</h3>
       <form id="customerform">
         <input type="hidden" id="cid">
-        <label class="field-label" for="ccode">ID Pelanggan (otomatis jika dikosongkan)</label>
-        <input id="ccode" placeholder="Contoh: IDN-001 (kosongkan untuk otomatis)">
+        <label class="field-label" for="ccode">ID Pelanggan Unik (otomatis jika dikosongkan)</label>
+        <input id="ccode" placeholder="Contoh: IDN-8K4M2P atau kostum sendiri">
         <input id="cname" placeholder="Nama pelanggan" required>
         <input id="cphone" placeholder="Nomor WhatsApp">
         <input id="caddress" placeholder="Alamat">
@@ -286,7 +291,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         </select>
 
         <label>ID pelanggan</label>
-        <input id="invcode" placeholder="Contoh: IDN-001">
+        <input id="invcode" placeholder="Contoh: IDN-8K4M2P">
 
         <label>Nama pelanggan</label>
         <input id="invname" placeholder="Contoh: Danu is" required>
@@ -1543,8 +1548,17 @@ function loadLogo(){
 }
 
 function makeShareCode(){
-  const bytes=crypto.getRandomValues(new Uint8Array(6));
+  const bytes=crypto.getRandomValues(new Uint8Array(12));
   return b64(bytes).toLowerCase();
+}
+function generateCustomCustomerCode(){
+  const len=Math.max(4,Math.min(16,Number(ID_RAND_LEN)||6));
+  const bytes=crypto.getRandomValues(new Uint8Array(len));
+  let suffix='';
+  for(let i=0;i<len;i++){
+    suffix+=ID_ALPHABET[bytes[i]%ID_ALPHABET.length];
+  }
+  return String(ID_PREFIX||'IDN-')+suffix;
 }
 
 function json(data,status=200,headers={}){
@@ -1618,6 +1632,20 @@ function monthRange(startYM,endYM){
     guard++;
   }
   return out;
+}
+function normalizeCustomerCode(raw){
+  return String(raw||'').trim().replace(/\s+/g,'').toUpperCase();
+}
+async function isDuplicateCustomerCode(db,code,excludeId=0){
+  const norm=normalizeCustomerCode(code);
+  if(!norm)return false;
+  const rows=(await db.prepare('SELECT id,customer_code FROM customers').all()).results||[];
+  return rows.some(r=>{
+    const rid=Number(r.id||0);
+    if(excludeId&&rid===Number(excludeId))return false;
+    const existing=normalizeCustomerCode(r.customer_code||('IDN-'+String(rid).padStart(3,'0')));
+    return existing===norm;
+  });
 }
 
 async function ensureSchema(db){
@@ -1734,21 +1762,33 @@ async function apiHandler(req,env,url){
     if(!String(b.name||'').trim())return json({error:'Nama pelanggan wajib diisi.'},400);
     const rawStart=String(b.start_month||'').slice(0,7);
     const startMonth=/^\d{4}-\d{2}$/.test(rawStart)?rawStart:new Date().toISOString().slice(0,7);
-    let custCode=String(b.customer_code||'').trim();
+    let custCode=normalizeCustomerCode(b.customer_code||'');
     if(method==='PUT'){
       const id=Number(b.id);
       if(!id)return json({error:'ID pelanggan tidak valid.'},400);
-      if(!custCode)custCode='IDN-'+String(id).padStart(3,'0');
+      if(!custCode){
+        custCode=generateCustomCustomerCode();
+        while(await isDuplicateCustomerCode(db,custCode,id)){
+          custCode=generateCustomCustomerCode();
+        }
+      }
+      if(await isDuplicateCustomerCode(db,custCode,id)){
+        return json({error:`ID pelanggan "${custCode}" sudah digunakan oleh pelanggan lain.`},409);
+      }
       await db.prepare('UPDATE customers SET customer_code=?,name=?,phone=?,address=?,package_name=?,monthly_fee=?,start_month=?,status=? WHERE id=?')
         .bind(custCode,b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),startMonth,b.status||'active',id).run();
     }else{
-      const ins=await db.prepare('INSERT INTO customers(customer_code,name,phone,address,package_name,monthly_fee,start_month,status) VALUES(?,?,?,?,?,?,?,?)')
-        .bind(custCode,b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),startMonth,b.status||'active').run();
-      const newId=Number(ins?.meta?.last_row_id||0);
-      if(!custCode&&newId>0){
-        custCode='IDN-'+String(newId).padStart(3,'0');
-        await db.prepare('UPDATE customers SET customer_code=? WHERE id=?').bind(custCode,newId).run();
+      if(custCode&&(await isDuplicateCustomerCode(db,custCode,0))){
+        return json({error:`ID pelanggan "${custCode}" sudah digunakan oleh pelanggan lain.`},409);
       }
+      if(!custCode){
+        custCode=generateCustomCustomerCode();
+        while(await isDuplicateCustomerCode(db,custCode,0)){
+          custCode=generateCustomCustomerCode();
+        }
+      }
+      await db.prepare('INSERT INTO customers(customer_code,name,phone,address,package_name,monthly_fee,start_month,status) VALUES(?,?,?,?,?,?,?,?)')
+        .bind(custCode,b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),startMonth,b.status||'active').run();
     }
     return json({ok:true});
   }
