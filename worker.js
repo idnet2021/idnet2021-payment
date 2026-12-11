@@ -1,12 +1,44 @@
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const FALLBACK_SECRET = 'idnet2021-fallback-secret-sementara';
+const GITHUB_ASSET_BASE = 'https://raw.githubusercontent.com/idnet2021/idnet2021-payment/main';
+
+const WEB_MANIFEST = {
+  name: 'IDNET2021 - Internet Solution',
+  short_name: 'IDNET2021',
+  icons: [
+    { src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png' }
+  ],
+  theme_color: '#ffffff',
+  background_color: '#ffffff',
+  display: 'standalone'
+};
+
+const ICON_ASSET_PATHS = new Set([
+  '/favicon.ico',
+  '/favicon-16x16.png',
+  '/favicon-32x32.png',
+  '/favicon-48x48.png',
+  '/apple-touch-icon.png',
+  '/android-chrome-192x192.png',
+  '/android-chrome-512x512.png'
+]);
+
+const FAVICON_HEAD_TAGS = `<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#ffffff">`;
 
 const html = `<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+${FAVICON_HEAD_TAGS}
 <title>IDNET2021 Catatan</title>
 <style>
 *{box-sizing:border-box}
@@ -1200,6 +1232,7 @@ function renderSharePage(record){
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+${FAVICON_HEAD_TAGS}
 <meta property="og:title" content="Tagihan Internet IDNET2021 - ${safeName}">
 <meta property="og:description" content="Lihat rincian tagihan internet IDNET2021 atas nama ${safeName}.">
 <title>Tagihan IDNET2021 - ${safeName}</title>
@@ -1821,9 +1854,49 @@ async function apiHandler(req,env,url){
   return json({error:'Alamat API tidak ditemukan.'},404);
 }
 
+async function handlePublicAsset(request,url){
+  if(request.method!=='GET'&&request.method!=='HEAD')return null;
+
+  if(url.pathname==='/site.webmanifest'||url.pathname==='/manifest.json'){
+    return new Response(JSON.stringify(WEB_MANIFEST,null,2),{
+      headers:{
+        'content-type':'application/manifest+json; charset=utf-8',
+        'cache-control':'public, max-age=86400',
+        'x-content-type-options':'nosniff'
+      }
+    });
+  }
+
+  if(ICON_ASSET_PATHS.has(url.pathname)){
+    const upstream=await fetch(`${GITHUB_ASSET_BASE}${url.pathname}`);
+    if(!upstream.ok){
+      return new Response('Favicon tidak ditemukan.',{status:404});
+    }
+    const headers=new Headers();
+    if(url.pathname.endsWith('.ico')){
+      headers.set('content-type','image/x-icon');
+    }else if(url.pathname.endsWith('.png')){
+      headers.set('content-type','image/png');
+    }else if(upstream.headers.get('content-type')){
+      headers.set('content-type',upstream.headers.get('content-type'));
+    }
+    headers.set('cache-control','public, max-age=86400');
+    headers.set('x-content-type-options','nosniff');
+    return new Response(request.method==='HEAD'?null:upstream.body,{
+      status:200,
+      headers
+    });
+  }
+
+  return null;
+}
+
 export default {
   async fetch(request,env,ctx){
     const url=new URL(request.url);
+    const assetRes=await handlePublicAsset(request,url);
+    if(assetRes)return assetRes;
+
     if(url.pathname.startsWith('/api/')){
       try{return await apiHandler(request,env,url);}
       catch(e){return json({error:String(e?.message||e)},500);}
