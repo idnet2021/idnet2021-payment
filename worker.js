@@ -1353,7 +1353,7 @@ const INV_DATA=${payload};
 const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 function labelBulan(ym){
-  if(!/^\\d{4}-\\d{2}$/.test(ym||''))return ym||'-';
+  if(!/^\d{4}-\d{2}$/.test(ym||''))return ym||'-';
   const [y,m]=ym.split('-').map(Number);
   return (NAMA_BULAN[m-1]||m)+' '+y;
 }
