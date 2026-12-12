@@ -209,6 +209,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <input id="cname" placeholder="Nama pelanggan" required>
         <input id="cphone" placeholder="Nomor WhatsApp">
         <input id="caddress" placeholder="Alamat">
+        <label class="field-label" for="cpackage">Paket Internet</label>
         <select id="cpackage"></select>
         <input id="cfee" type="number" placeholder="Biaya bulanan" required>
         <label class="field-label" for="cstart">Bulan Mulai Tagihan</label>
@@ -240,8 +241,18 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <form id="paymentform">
         <select id="paycustomer" required></select>
         <input id="payamount" type="number" placeholder="Nominal pembayaran" required>
+        <label class="field-label" for="paydate">Tanggal Pembayaran</label>
         <input id="paydate" type="date" required>
-        <div class="grid"><select id="paymonth"></select><select id="paystatus"><option value="paid">Bayar (Lunas)</option><option value="unpaid">Belum Bayar (Tunggakan)</option></select></div>
+        <div class="grid">
+          <div>
+            <label class="field-label" for="paymonth">Bulan Tagihan</label>
+            <input id="paymonth" type="month" required>
+          </div>
+          <div>
+            <label class="field-label" for="paystatus">Status</label>
+            <select id="paystatus"><option value="paid">Bayar (Lunas)</option><option value="unpaid">Belum Bayar (Tunggakan)</option></select>
+          </div>
+        </div>
         <select id="paymethod"><option value="Cash">Cash</option><option value="Transfer">Transfer</option></select>
         <input id="paynote" placeholder="Catatan">
         <button>Simpan pembayaran</button>
@@ -387,6 +398,7 @@ const today=new Date().toISOString().slice(0,10);
 const monthNow=today.slice(0,7);
 const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 $('paydate').value=today;
+$('paymonth').value=monthNow;
 $('expdate').value=today;
 $('cstart').value=monthNow;
 $('arrearmonth').value=monthNow;
@@ -413,20 +425,40 @@ function formatTanggal(value){
   if(isNaN(d))return value;
   return d.getDate()+' '+NAMA_BULAN[d.getMonth()]+' '+d.getFullYear();
 }
-function isiPilihanBulan(){
-  const [y0,m0]=monthNow.split('-').map(Number);
-  const opts=[];
-  for(let offset=-12;offset<=6;offset++){
-    let y=y0,m=m0+offset;
-    while(m<1){m+=12;y--;}
-    while(m>12){m-=12;y++;}
-    const ym=y+'-'+String(m).padStart(2,'0');
-    opts.push('<option value="'+ym+'">Tagihan '+labelBulan(ym)+' ('+ym+')</option>');
+
+function findMatchingPackage(customer){
+  if(!customer)return null;
+  if(customer.package_id!=null&&customer.package_id!==''){
+    const byId=packages.find(p=>Number(p.id)===Number(customer.package_id));
+    if(byId)return byId;
   }
-  $('paymonth').innerHTML=opts.join('');
-  $('paymonth').value=monthNow;
+  const targetName=String(customer.package_name||'').trim().toLowerCase();
+  if(!targetName)return null;
+  return packages.find(p=>String(p.name||'').trim().toLowerCase()===targetName)||null;
 }
-isiPilihanBulan();
+
+function populatePackageSelect(selectedName='',selectedId=null){
+  const normTarget=String(selectedName||'').trim().toLowerCase();
+  const matched=packages.find(p=>
+    (selectedId!=null&&selectedId!==''&&Number(p.id)===Number(selectedId))||
+    (normTarget&&String(p.name||'').trim().toLowerCase()===normTarget)
+  );
+  const opts=['<option value="">Pilih paket</option>'];
+  if(!matched&&String(selectedName||'').trim()){
+    opts.push('<option value="'+esc(String(selectedName).trim())+'">'+esc(String(selectedName).trim())+' (Paket tersimpan)</option>');
+  }
+  for(const p of packages){
+    opts.push('<option value="'+esc(p.name)+'">'+esc(p.name)+(p.speed?' ('+esc(p.speed)+')':'')+'</option>');
+  }
+  $('cpackage').innerHTML=opts.join('');
+  if(matched){
+    $('cpackage').value=matched.name;
+  }else if(String(selectedName||'').trim()){
+    $('cpackage').value=String(selectedName).trim();
+  }else{
+    $('cpackage').value='';
+  }
+}
 
 function toggleNav(){$('mainnav').classList.toggle('hidden');}
 
@@ -624,11 +656,12 @@ function render(){
   $('duecount').textContent=dueList.length;
   $('revenue').textContent=money(revTotal);
   $('revsub').innerHTML='Terpakai: '+money(expTotal)+' • Sisa: '+money(revTotal-expTotal);
+
   const curPkg=$('cpackage').value;
-  $('cpackage').innerHTML='<option value="">Pilih paket</option>'+packages.map(p=>
-    '<option value="'+esc(p.name)+'">'+esc(p.name)+(p.speed?' ('+esc(p.speed)+')':'')+'</option>'
-  ).join('');
-  if(curPkg)$('cpackage').value=curPkg;
+  const editingCustId=Number($('cid').value||0);
+  const editingCust=editingCustId?customers.find(x=>Number(x.id)===editingCustId):null;
+  populatePackageSelect(curPkg||editingCust?.package_name||'',editingCust?.package_id??null);
+
   const curCust=$('paycustomer').value;
   $('paycustomer').innerHTML='<option value="">Pilih pelanggan aktif</option>'+active.map(c=>
     '<option value="'+c.id+'">'+esc(formatCustCode(c))+' - '+esc(c.name)+' ('+money(c.monthly_fee)+')</option>'
@@ -649,7 +682,7 @@ function render(){
     '<button type="button" class="small danger" onclick="deletePackage('+p.id+')">Hapus</button></div>'
   ).join('');
   $('dashdue').innerHTML=dueList.length?dueList.map((c,idx)=>{
-    const pkg=packages.find(p=>p.name===c.package_name);
+    const pkg=findMatchingPackage(c);
     const subText=pkg?.speed?esc(pkg.speed):(c.package_name?esc(c.package_name):money(c.monthly_fee||0));
     const isArrears=payments.some(p=>Number(p.customer_id)===Number(c.id)&&!isPaid(p)&&!paidSet.has(Number(c.id)));
     return '<div class="due-item"><div class="due-left"><div class="due-num">'+(idx+1)+'.</div><div><div class="due-name">'+esc(c.name)+' <small>('+esc(formatCustCode(c))+')</small></div><div class="due-pkg">'+subText+'</div></div></div>'+
@@ -664,6 +697,7 @@ function resetCustomer(){
   $('cid').value='';
   $('ccode').value='';
   $('cstart').value=monthNow;
+  populatePackageSelect('',null);
   $('csavebtn').textContent='Simpan pelanggan';
 }
 function editCustomer(id){
@@ -674,7 +708,7 @@ function editCustomer(id){
   $('cname').value=c.name;
   $('cphone').value=c.phone||'';
   $('caddress').value=c.address||'';
-  $('cpackage').value=c.package_name||'';
+  populatePackageSelect(c.package_name||'',c.package_id??null);
   $('cfee').value=c.monthly_fee||0;
   $('cstart').value=/^\\d{4}-\\d{2}$/.test(c.start_month||'')?c.start_month:monthNow;
   $('cstatus').value=c.status||'active';
@@ -698,7 +732,8 @@ function editPackage(id){
   page('packages');
 }
 $('cpackage').addEventListener('change',()=>{
-  const p=packages.find(x=>x.name===$('cpackage').value);
+  const target=String($('cpackage').value||'').trim().toLowerCase();
+  const p=packages.find(x=>String(x.name||'').trim().toLowerCase()===target);
   if(p)$('cfee').value=p.monthly_fee;
 });
 $('paycustomer').addEventListener('change',()=>{
@@ -707,18 +742,21 @@ $('paycustomer').addEventListener('change',()=>{
 });
 $('paydate').addEventListener('change',()=>{
   const ym=String($('paydate').value||'').slice(0,7);
-  if(/^\\d{4}-\\d{2}$/.test(ym)&&$('paymonth').querySelector('option[value="'+ym+'"]'))$('paymonth').value=ym;
+  if(/^\\d{4}-\\d{2}$/.test(ym))$('paymonth').value=ym;
 });
 
 $('customerform').addEventListener('submit',async e=>{
   e.preventDefault();
+  const pkgName=String($('cpackage').value||'').trim();
+  const matchedPkg=packages.find(p=>String(p.name||'').trim().toLowerCase()===pkgName.toLowerCase());
   const b={
     id:$('cid').value,
     customer_code:$('ccode').value.trim(),
     name:$('cname').value,
     phone:$('cphone').value,
     address:$('caddress').value,
-    package_name:$('cpackage').value,
+    package_id:matchedPkg?Number(matchedPkg.id):null,
+    package_name:matchedPkg?matchedPkg.name:pkgName,
     monthly_fee:Number($('cfee').value),
     start_month:$('cstart').value||monthNow,
     status:$('cstatus').value
@@ -1651,7 +1689,7 @@ async function isDuplicateCustomerCode(db,code,excludeId=0){
 async function ensureSchema(db){
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS admins (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL)'),
-    db.prepare("CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_code TEXT, name TEXT NOT NULL, phone TEXT, address TEXT, package_name TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, start_month TEXT, status TEXT NOT NULL DEFAULT 'active')"),
+    db.prepare("CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_code TEXT, name TEXT NOT NULL, phone TEXT, address TEXT, package_id INTEGER, package_name TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, start_month TEXT, status TEXT NOT NULL DEFAULT 'active')"),
     db.prepare('CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, speed TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, description TEXT)'),
     db.prepare("CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL, amount INTEGER NOT NULL, payment_date TEXT NOT NULL, billing_month TEXT, status TEXT NOT NULL DEFAULT 'paid', method TEXT NOT NULL DEFAULT 'Cash', notes TEXT)"),
     db.prepare('CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, amount INTEGER NOT NULL, expense_date TEXT NOT NULL, notes TEXT)'),
@@ -1659,6 +1697,7 @@ async function ensureSchema(db){
   ]);
   const custCols=(await db.prepare('PRAGMA table_info(customers)').all()).results||[];
   if(!custCols.some(c=>c.name==='customer_code'))await db.prepare('ALTER TABLE customers ADD COLUMN customer_code TEXT').run();
+  if(!custCols.some(c=>c.name==='package_id'))await db.prepare('ALTER TABLE customers ADD COLUMN package_id INTEGER').run();
   if(!custCols.some(c=>c.name==='start_month'))await db.prepare('ALTER TABLE customers ADD COLUMN start_month TEXT').run();
   const shareCols=(await db.prepare('PRAGMA table_info(invoice_shares)').all()).results||[];
   if(!shareCols.some(c=>c.name==='customer_code'))await db.prepare('ALTER TABLE invoice_shares ADD COLUMN customer_code TEXT').run();
@@ -1668,6 +1707,20 @@ async function ensureSchema(db){
   if(!payCols.some(c=>c.name==='billing_month'))await db.prepare('ALTER TABLE payments ADD COLUMN billing_month TEXT').run();
   if(!payCols.some(c=>c.name==='status'))await db.prepare("ALTER TABLE payments ADD COLUMN status TEXT NOT NULL DEFAULT 'paid'").run();
   if(!payCols.some(c=>c.name==='method'))await db.prepare("ALTER TABLE payments ADD COLUMN method TEXT NOT NULL DEFAULT 'Cash'").run();
+}
+
+async function resolvePackageRef(db,rawPkgId,rawPkgName){
+  const pkgNameClean=String(rawPkgName||'').trim();
+  const pkgIdNum=Number(rawPkgId||0);
+  if(pkgIdNum>0){
+    const byId=await db.prepare('SELECT id,name FROM packages WHERE id=?').bind(pkgIdNum).first();
+    if(byId)return {package_id:Number(byId.id),package_name:String(byId.name)};
+  }
+  if(pkgNameClean){
+    const byName=await db.prepare('SELECT id,name FROM packages WHERE LOWER(TRIM(name))=LOWER(TRIM(?))').bind(pkgNameClean).first();
+    if(byName)return {package_id:Number(byName.id),package_name:String(byName.name)};
+  }
+  return {package_id:null,package_name:pkgNameClean};
 }
 
 async function apiHandler(req,env,url){
@@ -1762,6 +1815,7 @@ async function apiHandler(req,env,url){
     if(!String(b.name||'').trim())return json({error:'Nama pelanggan wajib diisi.'},400);
     const rawStart=String(b.start_month||'').slice(0,7);
     const startMonth=/^\d{4}-\d{2}$/.test(rawStart)?rawStart:new Date().toISOString().slice(0,7);
+    const pkgRef=await resolvePackageRef(db,b.package_id,b.package_name);
     let custCode=normalizeCustomerCode(b.customer_code||'');
     if(method==='PUT'){
       const id=Number(b.id);
@@ -1775,8 +1829,8 @@ async function apiHandler(req,env,url){
       if(await isDuplicateCustomerCode(db,custCode,id)){
         return json({error:`ID pelanggan "${custCode}" sudah digunakan oleh pelanggan lain.`},409);
       }
-      await db.prepare('UPDATE customers SET customer_code=?,name=?,phone=?,address=?,package_name=?,monthly_fee=?,start_month=?,status=? WHERE id=?')
-        .bind(custCode,b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),startMonth,b.status||'active',id).run();
+      await db.prepare('UPDATE customers SET customer_code=?,name=?,phone=?,address=?,package_id=?,package_name=?,monthly_fee=?,start_month=?,status=? WHERE id=?')
+        .bind(custCode,b.name.trim(),b.phone||'',b.address||'',pkgRef.package_id,pkgRef.package_name,Number(b.monthly_fee||0),startMonth,b.status||'active',id).run();
     }else{
       if(custCode&&(await isDuplicateCustomerCode(db,custCode,0))){
         return json({error:`ID pelanggan "${custCode}" sudah digunakan oleh pelanggan lain.`},409);
@@ -1787,8 +1841,8 @@ async function apiHandler(req,env,url){
           custCode=generateCustomCustomerCode();
         }
       }
-      await db.prepare('INSERT INTO customers(customer_code,name,phone,address,package_name,monthly_fee,start_month,status) VALUES(?,?,?,?,?,?,?,?)')
-        .bind(custCode,b.name.trim(),b.phone||'',b.address||'',b.package_name||'',Number(b.monthly_fee||0),startMonth,b.status||'active').run();
+      await db.prepare('INSERT INTO customers(customer_code,name,phone,address,package_id,package_name,monthly_fee,start_month,status) VALUES(?,?,?,?,?,?,?,?,?)')
+        .bind(custCode,b.name.trim(),b.phone||'',b.address||'',pkgRef.package_id,pkgRef.package_name,Number(b.monthly_fee||0),startMonth,b.status||'active').run();
     }
     return json({ok:true});
   }
@@ -1804,15 +1858,26 @@ async function apiHandler(req,env,url){
 
   if(path==='/packages'&&(method==='POST'||method==='PUT')){
     const b=await req.json();
-    if(!String(b.name||'').trim())return json({error:'Nama paket wajib.'},400);
+    const newName=String(b.name||'').trim();
+    if(!newName)return json({error:'Nama paket wajib.'},400);
     if(method==='PUT'){
       const id=Number(b.id);
       if(!id)return json({error:'ID paket tidak valid.'},400);
+      const oldPkg=await db.prepare('SELECT id,name FROM packages WHERE id=?').bind(id).first();
       await db.prepare('UPDATE packages SET name=?,speed=?,monthly_fee=?,description=? WHERE id=?')
-        .bind(b.name.trim(),b.speed||'',Number(b.monthly_fee||0),b.description||'',id).run();
+        .bind(newName,b.speed||'',Number(b.monthly_fee||0),b.description||'',id).run();
+      if(oldPkg){
+        await db.prepare('UPDATE customers SET package_id=?,package_name=? WHERE package_id=? OR LOWER(TRIM(package_name))=LOWER(TRIM(?))')
+          .bind(id,newName,id,oldPkg.name).run();
+      }
     }else{
-      await db.prepare('INSERT INTO packages(name,speed,monthly_fee,description) VALUES(?,?,?,?)')
-        .bind(b.name.trim(),b.speed||'',Number(b.monthly_fee||0),b.description||'').run();
+      const ins=await db.prepare('INSERT INTO packages(name,speed,monthly_fee,description) VALUES(?,?,?,?)')
+        .bind(newName,b.speed||'',Number(b.monthly_fee||0),b.description||'').run();
+      const createdId=Number(ins?.meta?.last_row_id||0);
+      if(createdId>0){
+        await db.prepare('UPDATE customers SET package_id=?,package_name=? WHERE (package_id IS NULL OR package_id=0) AND LOWER(TRIM(package_name))=LOWER(TRIM(?))')
+          .bind(createdId,newName,newName).run();
+      }
     }
     return json({ok:true});
   }
@@ -1822,7 +1887,7 @@ async function apiHandler(req,env,url){
     if(!id)return json({error:'ID paket tidak valid.'},400);
     const pkg=await db.prepare('SELECT name FROM packages WHERE id=?').bind(id).first();
     if(pkg){
-      const used=await db.prepare('SELECT COUNT(*) AS total FROM customers WHERE package_name=?').bind(pkg.name).first();
+      const used=await db.prepare('SELECT COUNT(*) AS total FROM customers WHERE package_id=? OR LOWER(TRIM(package_name))=LOWER(TRIM(?))').bind(id,pkg.name).first();
       if(Number(used.total)>0)return json({error:'Paket masih digunakan oleh pelanggan.'},409);
     }
     await db.prepare('DELETE FROM packages WHERE id=?').bind(id).run();
