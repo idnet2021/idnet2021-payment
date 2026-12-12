@@ -78,7 +78,7 @@ button.small{width:auto;padding:6px 10px;font-size:12px;margin:2px 4px 2px 0;bor
 .kpi-4{background:linear-gradient(135deg,#063875,#22c55e)}
 .kpi-label{font-size:12px;font-weight:600}
 .kpi-val{margin:4px 0 0;font-size:20px;font-weight:800;word-break:break-word}
-.kpi-sub{margin-top:4px;font-size:11px}
+.kpi-sub{margin-top:4px;font-size:11px;line-height:1.35}
 .section-box{background:#fff;border-radius:16px;margin:12px 0;overflow:hidden;border:1px solid #e2ebf5}
 .section-head{background:#d7e5f7;color:#0f294a;padding:11px 14px;font-size:15px;font-weight:800}
 .section-body{padding:6px 14px 12px}
@@ -412,6 +412,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const formatCustCode=c=>String(c?.customer_code||'').trim()||('IDN-'+String(Number(c?.id||0)).padStart(3,'0'));
 const isPaid=p=>(p.status||'paid')!=='unpaid';
 const payBulan=p=>/^\\d{4}-\\d{2}$/.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
+const payTanggalBulan=p=>String(p.payment_date||'').slice(0,7);
 const expBulan=x=>String(x.expense_date||'').slice(0,7);
 
 function labelBulan(ym){
@@ -646,16 +647,18 @@ function renderExpenses(){
 }
 function render(){
   const monthPaidList=payments.filter(p=>payBulan(p)===monthNow&&isPaid(p));
+  const cashInMonthList=payments.filter(p=>payTanggalBulan(p)===monthNow&&isPaid(p));
   const paidSet=new Set(monthPaidList.map(p=>Number(p.customer_id)));
   const active=customers.filter(c=>c.status==='active');
   const dueList=active.filter(c=>!paidSet.has(Number(c.id)));
   const revTotal=monthPaidList.reduce((a,p)=>a+Number(p.amount),0);
+  const cashInTotal=cashInMonthList.reduce((a,p)=>a+Number(p.amount),0);
   const expTotal=expenses.filter(x=>expBulan(x)===monthNow).reduce((a,x)=>a+Number(x.amount),0);
   $('totalcust').textContent=active.length;
   $('paidcount').textContent=paidSet.size;
   $('duecount').textContent=dueList.length;
   $('revenue').textContent=money(revTotal);
-  $('revsub').innerHTML='Terpakai: '+money(expTotal)+' • Sisa: '+money(revTotal-expTotal);
+  $('revsub').innerHTML='Terpakai: '+money(expTotal)+' • Sisa: '+money(revTotal-expTotal)+'<br>Kas masuk bln ini: '+money(cashInTotal);
 
   const curPkg=$('cpackage').value;
   const editingCustId=Number($('cid').value||0);
@@ -780,13 +783,35 @@ $('packageform').addEventListener('submit',async e=>{
 });
 $('paymentform').addEventListener('submit',async e=>{
   e.preventDefault();
+  const custId=Number($('paycustomer').value);
+  const payDateVal=$('paydate').value;
+  const rawMonth=String($('paymonth').value||payDateVal||'').slice(0,7);
+  const billingMonth=/^\\d{4}-\\d{2}$/.test(rawMonth)?rawMonth:String(payDateVal||'').slice(0,7);
+  const stVal=$('paystatus').value;
+
+  const custObj=customers.find(c=>Number(c.id)===custId);
+  const custCode=custObj?formatCustCode(custObj):('ID-'+custId);
+  const custName=custObj?.name||'Pelanggan';
+
+  const existingSameMonth=payments.filter(p=>
+    Number(p.customer_id)===custId && payBulan(p)===billingMonth
+  );
+  if(existingSameMonth.length>0){
+    const ok=confirm(
+      'Peringatan! Pelanggan dengan ID '+custCode+' atas nama '+custName+
+      ' sudah memiliki catatan pembayaran untuk tagihan bulan '+labelBulan(billingMonth)+
+      ' ('+existingSameMonth.length+' data).\n\nTetap simpan pembayaran ini?'
+    );
+    if(!ok)return;
+  }
+
   try{
     await api('/payments',{method:'POST',body:JSON.stringify({
-      customer_id:Number($('paycustomer').value),
+      customer_id:custId,
       amount:Number($('payamount').value),
-      payment_date:$('paydate').value,
-      billing_month:$('paymonth').value||String($('paydate').value||'').slice(0,7),
-      status:$('paystatus').value,
+      payment_date:payDateVal,
+      billing_month:billingMonth,
+      status:stVal,
       method:$('paymethod').value,
       notes:$('paynote').value
     })});
