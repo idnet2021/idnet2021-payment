@@ -768,11 +768,14 @@ $('customerform').addEventListener('submit',async e=>{
 });
 $('packageform').addEventListener('submit',async e=>{
   e.preventDefault();
-  const id=$('pid').value;
-  const b={id,name:$('pname').value,speed:$('pspeed').value,monthly_fee:Number($('pfee').value),description:$('pdesc').value};
+  const id=String($('pid').value||'').trim();
+  const isEdit=!!id;
+  const b={id,name:$('pname').value.trim(),speed:$('pspeed').value.trim(),monthly_fee:Number($('pfee').value),description:$('pdesc').value.trim()};
   try{
-    await api('/packages',{method:id?'PUT':'POST',body:JSON.stringify(b)});
-    resetPackage();await refresh();
+    await api('/packages',{method:isEdit?'PUT':'POST',body:JSON.stringify(b)});
+    resetPackage();
+    await refresh();
+    alert(isEdit?'Paket berhasil diupdate & data pelanggan disinkronkan.':'Paket berhasil disimpan.');
   }catch(e){alert(e.message);}
 });
 $('paymentform').addEventListener('submit',async e=>{
@@ -1867,8 +1870,11 @@ async function apiHandler(req,env,url){
       await db.prepare('UPDATE packages SET name=?,speed=?,monthly_fee=?,description=? WHERE id=?')
         .bind(newName,b.speed||'',Number(b.monthly_fee||0),b.description||'',id).run();
       if(oldPkg){
+        await db.prepare('UPDATE customers SET package_id=?,package_name=? WHERE package_id=? OR LOWER(TRIM(package_name))=LOWER(TRIM(?)) OR LOWER(TRIM(package_name))=LOWER(TRIM(?))')
+          .bind(id,newName,id,oldPkg.name,newName).run();
+      }else{
         await db.prepare('UPDATE customers SET package_id=?,package_name=? WHERE package_id=? OR LOWER(TRIM(package_name))=LOWER(TRIM(?))')
-          .bind(id,newName,id,oldPkg.name).run();
+          .bind(id,newName,id,newName).run();
       }
     }else{
       const ins=await db.prepare('INSERT INTO packages(name,speed,monthly_fee,description) VALUES(?,?,?,?)')
