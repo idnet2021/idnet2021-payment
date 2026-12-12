@@ -397,8 +397,34 @@ let lastShareUrl='';
 const today=new Date().toISOString().slice(0,10);
 const monthNow=today.slice(0,7);
 const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-const ymRegex=new RegExp('^\\d{4}-\\d{2}$');
-const nonDigitRegex=new RegExp('\\D','g');
+const NL=String.fromCharCode(10);
+
+function isValidYM(ym){
+  const s=String(ym||'');
+  if(s.length!==7||s[4]!=='-')return false;
+  const y=Number(s.slice(0,4));
+  const m=Number(s.slice(5,7));
+  return Number.isInteger(y)&&y>=1900&&y<=2999&&Number.isInteger(m)&&m>=1&&m<=12;
+}
+function digitsOnly(val){
+  let out='';
+  const s=String(val||'');
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(ch>='0'&&ch<='9')out+=ch;
+  }
+  return out;
+}
+function safeSlug(val){
+  let out='';
+  const s=String(val||'pelanggan');
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    const ok=(ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch==='_'||ch==='-';
+    out+=ok?ch:'_';
+  }
+  return out;
+}
 
 $('paydate').value=today;
 $('paymonth').value=monthNow;
@@ -414,13 +440,14 @@ const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const formatCustCode=c=>String(c?.customer_code||'').trim()||('IDN-'+String(Number(c?.id||0)).padStart(3,'0'));
 const isPaid=p=>(p.status||'paid')!=='unpaid';
-const payBulan=p=>ymRegex.test(p.billing_month||'')?p.billing_month:String(p.payment_date||'').slice(0,7);
+const payBulan=p=>isValidYM(p.billing_month)?p.billing_month:String(p.payment_date||'').slice(0,7);
 const payTanggalBulan=p=>String(p.payment_date||'').slice(0,7);
 const expBulan=x=>String(x.expense_date||'').slice(0,7);
 
 function labelBulan(ym){
-  if(!ymRegex.test(ym||''))return ym||'-';
-  const [y,m]=ym.split('-').map(Number);
+  if(!isValidYM(ym))return ym||'-';
+  const y=Number(String(ym).slice(0,4));
+  const m=Number(String(ym).slice(5,7));
   return (NAMA_BULAN[m-1]||m)+' '+y;
 }
 function formatTanggal(value){
@@ -478,7 +505,7 @@ async function initialize(){
     $('setup').classList.toggle('hidden',s.admin_exists);
     $('login').classList.toggle('hidden',!s.admin_exists);
     if(s.admin_exists){
-      try{await api('/me');openApp();}catch(e){}
+      try{await api('/me');await openApp();}catch(e){}
     }
   }catch(e){
     $('setup').classList.remove('hidden');
@@ -505,7 +532,7 @@ async function login(){
       password:$('password').value
     })});
     if($('username').value)$('adminname').textContent=$('username').value;
-    openApp();
+    await openApp();
   }catch(e){$('loginmsg').textContent=e.message;}
 }
 async function logout(){
@@ -576,7 +603,7 @@ async function refresh(){
 function sendReminderById(id){
   const c=customers.find(x=>Number(x.id)===Number(id));
   if(!c)return;
-  const phone=String(c.phone||'').replace(nonDigitRegex,'').replace(/^0/,'62');
+  const phone=digitsOnly(c.phone).replace(/^0/,'62');
   const msg=encodeURIComponent('Halo '+c.name+' ('+formatCustCode(c)+'), pengingat tagihan internet IDNET2021 periode '+labelBulan(monthNow)+' sebesar '+money(c.monthly_fee||0)+'. Terima kasih.');
   if(phone)window.open('https://wa.me/'+phone+'?text='+msg,'_blank','noopener');
   else alert('Nomor WhatsApp '+c.name+' belum diisi.');
@@ -716,7 +743,7 @@ function editCustomer(id){
   $('caddress').value=c.address||'';
   populatePackageSelect(c.package_name||'',c.package_id??null);
   $('cfee').value=c.monthly_fee||0;
-  $('cstart').value=ymRegex.test(c.start_month||'')?c.start_month:monthNow;
+  $('cstart').value=isValidYM(c.start_month)?c.start_month:monthNow;
   $('cstatus').value=c.status||'active';
   $('csavebtn').textContent='Update pelanggan';
   page('customers');
@@ -748,7 +775,7 @@ $('paycustomer').addEventListener('change',()=>{
 });
 $('paydate').addEventListener('change',()=>{
   const ym=String($('paydate').value||'').slice(0,7);
-  if(ymRegex.test(ym))$('paymonth').value=ym;
+  if(isValidYM(ym))$('paymonth').value=ym;
 });
 
 $('customerform').addEventListener('submit',async e=>{
@@ -789,7 +816,7 @@ $('paymentform').addEventListener('submit',async e=>{
   const custId=Number($('paycustomer').value);
   const payDateVal=$('paydate').value;
   const rawMonth=String($('paymonth').value||payDateVal||'').slice(0,7);
-  const billingMonth=ymRegex.test(rawMonth)?rawMonth:String(payDateVal||'').slice(0,7);
+  const billingMonth=isValidYM(rawMonth)?rawMonth:String(payDateVal||'').slice(0,7);
   const stVal=$('paystatus').value;
 
   const custObj=customers.find(c=>Number(c.id)===custId);
@@ -803,7 +830,7 @@ $('paymentform').addEventListener('submit',async e=>{
     const ok=confirm(
       'Peringatan! Pelanggan dengan ID '+custCode+' atas nama '+custName+
       ' sudah memiliki catatan pembayaran untuk tagihan bulan '+labelBulan(billingMonth)+
-      ' ('+existingSameMonth.length+' data).\n\nTetap simpan pembayaran ini?'
+      ' ('+existingSameMonth.length+' data).'+NL+NL+'Tetap simpan pembayaran ini?'
     );
     if(!ok)return;
   }
@@ -1225,10 +1252,9 @@ function downloadInvoice(){
     alert('Buat gambar tagihan terlebih dahulu.');
     return;
   }
-  const safeName=($('invname').value.trim()||'pelanggan').split('').map(ch=>/[a-zA-Z0-9_-]/.test(ch)?ch:'_').join('');
   const a=document.createElement('a');
   a.href=invoiceBlob.url;
-  a.download='Tagihan_IDNET2021_'+safeName+'.jpg';
+  a.download='Tagihan_IDNET2021_'+safeSlug($('invname').value.trim()||'pelanggan')+'.jpg';
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1240,20 +1266,19 @@ function sendInvoiceWA(){
   const amount=money(Number($('invamount').value||0));
   const status=$('invstatus').value||'LUNAS';
   const isLunas=String(status).toUpperCase()==='LUNAS';
-  const nl=String.fromCharCode(10);
-  const idBaris=code?('• ID Pelanggan: '+code+nl):'';
+  const idBaris=code?('• ID Pelanggan: '+code+NL):'';
   const infoBaris=isLunas
-    ?('• Tanggal Bayar: '+formatTanggal($('invpaydate').value)+nl+'• Metode: '+($('invmethod').value||'CASH'))
+    ?('• Tanggal Bayar: '+formatTanggal($('invpaydate').value)+NL+'• Metode: '+($('invmethod').value||'CASH'))
     :('• Jatuh Tempo: '+formatTanggal($('invdue').value));
   const linkVal=$('invoiceshareurl').value.trim()||lastShareUrl;
-  const linkBaris=linkVal?(nl+'• Lihat Tagihan JPG: '+linkVal):'';
-  const phone=String($('invphone').value||'').replace(nonDigitRegex,'').replace(/^0/,'62');
+  const linkBaris=linkVal?(NL+'• Lihat Tagihan JPG: '+linkVal):'';
+  const phone=digitsOnly($('invphone').value).replace(/^0/,'62');
   const text=encodeURIComponent(
-    'Halo '+name+', berikut informasi tagihan internet IDNET2021:'+nl+
+    'Halo '+name+', berikut informasi tagihan internet IDNET2021:'+NL+
     idBaris+
-    '• Periode: '+period+nl+
-    '• Total: '+amount+nl+
-    '• Status: '+status+nl+
+    '• Periode: '+period+NL+
+    '• Total: '+amount+NL+
+    '• Status: '+status+NL+
     infoBaris+
     linkBaris
   );
@@ -1364,11 +1389,28 @@ img{width:100%;height:auto;display:block;border-radius:10px;box-shadow:0 4px 12p
 <script>
 const INV_DATA=${payload};
 const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-const ymCheck=new RegExp('^\\\\d{4}-\\\\d{2}$');
 const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
+function isValidYM(ym){
+  const s=String(ym||'');
+  if(s.length!==7||s[4]!=='-')return false;
+  const y=Number(s.slice(0,4));
+  const m=Number(s.slice(5,7));
+  return Number.isInteger(y)&&y>=1900&&y<=2999&&Number.isInteger(m)&&m>=1&&m<=12;
+}
+function safeSlug(val){
+  let out='';
+  const s=String(val||'pelanggan');
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    const ok=(ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch==='_'||ch==='-';
+    out+=ok?ch:'_';
+  }
+  return out;
+}
 function labelBulan(ym){
-  if(!ymCheck.test(ym||''))return ym||'-';
-  const [y,m]=ym.split('-').map(Number);
+  if(!isValidYM(ym))return ym||'-';
+  const y=Number(String(ym).slice(0,4));
+  const m=Number(String(ym).slice(5,7));
   return (NAMA_BULAN[m-1]||m)+' '+y;
 }
 function formatTanggal(value){
@@ -1618,7 +1660,7 @@ function loadLogo(){
     document.getElementById('imgOut').src=url;
     const btn=document.getElementById('dlBtn');
     btn.href=url;
-    btn.download='Tagihan_IDNET2021_'+String(data.name||'pelanggan').split('').map(ch=>/[a-zA-Z0-9_-]/.test(ch)?ch:'_').join('')+'.jpg';
+    btn.download='Tagihan_IDNET2021_'+safeSlug(data.name||'pelanggan')+'.jpg';
     document.getElementById('stText').textContent='Tekan dan tahan gambar untuk menyimpan atau klik tombol di atas.';
   },'image/jpeg',.95);
 })();
