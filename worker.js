@@ -414,7 +414,6 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     <span class="online-dot">● Online</span>
   </div>
 </footer>
-
 <script>
 const $=id=>document.getElementById(id);
 let customers=[],packages=[],payments=[],expenses=[],viewerUsers=[];
