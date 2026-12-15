@@ -179,6 +179,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <button type="button" class="tab-btn" data-tab="arrears" onclick="page('arrears')">⚠ Tunggakan</button>
       <button type="button" class="tab-btn" data-tab="reports" onclick="page('reports')">📊 Laporan</button>
       <button type="button" class="tab-btn admin-only" data-tab="invoice" onclick="page('invoice')">📄 Cetak Tagihan JPG</button>
+      <button type="button" class="tab-btn admin-only" data-tab="users" onclick="page('users')">👤 Kelola User</button>
       <button type="button" class="tab-btn" onclick="logout()">↪ Keluar</button>
     </nav>
 
@@ -296,6 +297,25 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <button type="button" class="secondary no-print" onclick="window.print()">Cetak</button>
     </section>
 
+    <!-- MENU KELOLA USER (VIEW ONLY) -->
+    <section id="users" class="panel hidden admin-only">
+      <h3>👤 Kelola Akun User (Lihat Saja / View-Only)</h3>
+      <p><small>Akun user hanya dapat melihat data tanpa bisa mengedit/menghapus, dan kolom Pemasukan Bulan Ini otomatis disembunyikan.</small></p>
+      <form id="userform">
+        <input id="vusername" placeholder="Username user (contoh: user)" required>
+        <input id="vpassword" type="password" placeholder="Password minimal 8 karakter" required>
+        <button type="submit">Simpan User</button>
+      </form>
+      <p id="usermsg"></p>
+      <h3>Daftar Akun User</h3>
+      <div class="wrap">
+        <table>
+          <thead><tr><th>No</th><th>Username</th><th>Hak Akses</th><th>Aksi</th></tr></thead>
+          <tbody id="userrows"></tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- MENU INPUT & CETAK TAGIHAN JPG -->
     <section id="invoice" class="panel hidden admin-only">
       <h3>📄 Input & Cetak Tagihan Internet JPG</h3>
@@ -397,7 +417,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 
 <script>
 const $=id=>document.getElementById(id);
-let customers=[],packages=[],payments=[],expenses=[];
+let customers=[],packages=[],payments=[],expenses=[],viewerUsers=[];
 let currentUser={username:'Admin',role:'admin'};
 let invoiceBlob=null;
 let lastShareUrl='';
@@ -413,7 +433,7 @@ function applyRoleUI(){
   document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!admin));
   $('kpiGrid').classList.toggle('viewer-3',!admin);
   const activeTab=document.querySelector('.tab-btn[data-tab].active')?.dataset?.tab||'dashboard';
-  if(!admin&&(activeTab==='expenses'||activeTab==='invoice')){
+  if(!admin&&(activeTab==='expenses'||activeTab==='invoice'||activeTab==='users')){
     page('dashboard');
   }
 }
@@ -571,7 +591,7 @@ async function openApp(){
   await refresh();
 }
 function page(id){
-  if(!isAdmin()&&(id==='expenses'||id==='invoice'))id='dashboard';
+  if(!isAdmin()&&(id==='expenses'||id==='invoice'||id==='users'))id='dashboard';
   document.querySelectorAll('#app .panel,#app #dashboard').forEach(x=>x.classList.add('hidden'));
   $(id).classList.remove('hidden');
   document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
@@ -626,8 +646,45 @@ async function refresh(){
   expenses=d.expenses||[];
   render();
   applyRoleUI();
+  if(isAdmin())await loadUsers();
   await loadArrears();
   await loadReport();
+}
+async function loadUsers(){
+  if(!isAdmin())return;
+  try{
+    const d=await api('/users');
+    viewerUsers=d.users||[];
+    $('userrows').innerHTML=viewerUsers.length?viewerUsers.map((u,idx)=>
+      '<tr><td>'+(idx+1)+'</td><td><b>'+esc(u.username)+'</b></td><td>Lihat Saja (View-Only)</td>'+
+      '<td><button type="button" class="small danger" onclick="deleteUser('+u.id+',\''+esc(u.username)+'\')">Hapus</button></td></tr>'
+    ).join(''):'<tr><td colspan="4"><small>Belum ada akun user. Silakan buat di form di atas.</small></td></tr>';
+  }catch(e){
+    $('userrows').innerHTML='<tr><td colspan="4"><small>'+esc(e.message)+'</small></td></tr>';
+  }
+}
+$('userform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!isAdmin())return;
+  const uname=$('vusername').value.trim();
+  const pass=$('vpassword').value;
+  $('usermsg').textContent='';
+  try{
+    await api('/users',{method:'POST',body:JSON.stringify({username:uname,password:pass})});
+    $('vusername').value='';
+    $('vpassword').value='';
+    $('usermsg').innerHTML='<span class="badge-ok">Akun user "'+esc(uname)+'" berhasil disimpan!</span>';
+    await loadUsers();
+  }catch(err){
+    $('usermsg').innerHTML='<span class="badge-due">'+esc(err.message)+'</span>';
+  }
+});
+async function deleteUser(id,uname){
+  if(!isAdmin()||!confirm('Hapus akun user "'+uname+'"?'))return;
+  try{
+    await api('/users?id='+id,{method:'DELETE'});
+    await loadUsers();
+  }catch(e){alert(e.message);}
 }
 function sendReminderById(id){
   if(!isAdmin())return;
@@ -1909,6 +1966,12 @@ async function apiHandler(req,env,url){
   }
   if(!session)return json({error:'Silakan login kembali.'},401);
 
+  if(path==='/users'&&method==='GET'){
+    if(session.role!=='admin')return json({error:'Hanya admin yang dapat melihat daftar user.'},403);
+    const list=await db.prepare('SELECT id,username,role FROM users ORDER BY id DESC').all();
+    return json({users:list.results||[]});
+  }
+
   if(path==='/users'&&method==='POST'){
     if(session.role!=='admin')return json({error:'Hanya admin yang dapat menambah user.'},403);
     const b=await req.json();
@@ -1916,11 +1979,18 @@ async function apiHandler(req,env,url){
     const pass=String(b.password||'');
     if(!uname||pass.length<8)return json({error:'Username wajib dan password minimal 8 karakter.'},400);
     const existsAdmin=await db.prepare('SELECT id FROM admins WHERE username=?').bind(uname).first();
-    const existsUser=await db.prepare('SELECT id FROM users WHERE username=?').bind(uname).first();
-    if(existsAdmin||existsUser)return json({error:'Username sudah digunakan.'},409);
+    if(existsAdmin)return json({error:'Username sudah dipakai akun Admin.'},409);
     const hashed=await makePassword(pass);
-    await db.prepare("INSERT INTO users(username,password_hash,role) VALUES(?,?,'viewer')").bind(uname,hashed).run();
+    await db.prepare("INSERT OR REPLACE INTO users(username,password_hash,role) VALUES(?,?,'viewer')").bind(uname,hashed).run();
     return json({ok:true,username:uname,role:'viewer'});
+  }
+
+  if(path==='/users'&&method==='DELETE'){
+    if(session.role!=='admin')return json({error:'Hanya admin yang dapat menghapus user.'},403);
+    const id=Number(url.searchParams.get('id'));
+    if(!id)return json({error:'ID user tidak valid.'},400);
+    await db.prepare('DELETE FROM users WHERE id=?').bind(id).run();
+    return json({ok:true});
   }
 
   if(path==='/invoice-shares'&&method==='POST'){
@@ -2199,7 +2269,7 @@ async function handlePublicAsset(request,url){
       headers.set('content-type',upstream.headers.get('content-type'));
     }
     headers.set('cache-control','public, max-age=86400');
-    headers.set('x-content-type-options','nosniff');
+    headers.set('x-content-type-options':'nosniff');
     return new Response(request.method==='HEAD'?null:upstream.body,{
       status:200,
       headers
