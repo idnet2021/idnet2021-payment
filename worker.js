@@ -297,7 +297,6 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <button type="button" class="secondary no-print" onclick="window.print()">Cetak</button>
     </section>
 
-    <!-- MENU KELOLA USER (VIEW ONLY) -->
     <section id="users" class="panel hidden admin-only">
       <h3>👤 Kelola Akun User (Lihat Saja / View-Only)</h3>
       <p><small>Akun user hanya dapat melihat data tanpa bisa mengedit/menghapus, dan kolom Pemasukan Bulan Ini otomatis disembunyikan.</small></p>
@@ -316,7 +315,6 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       </div>
     </section>
 
-    <!-- MENU INPUT & CETAK TAGIHAN JPG -->
     <section id="invoice" class="panel hidden admin-only">
       <h3>📄 Input & Cetak Tagihan Internet JPG</h3>
       <p><small>Pilih pelanggan untuk mengisi otomatis atau ketik manual, lalu buat gambar JPG & link preview untuk dikirim ke WhatsApp.</small></p>
@@ -2268,7 +2266,7 @@ async function handlePublicAsset(request,url){
       headers.set('content-type',upstream.headers.get('content-type'));
     }
     headers.set('cache-control','public, max-age=86400');
-    headers.set('x-content-type-options':'nosniff');
+    headers.set('x-content-type-options','nosniff');
     return new Response(request.method==='HEAD'?null:upstream.body,{
       status:200,
       headers
