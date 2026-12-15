@@ -71,6 +71,7 @@ button.small{width:auto;padding:6px 10px;font-size:12px;margin:2px 4px 2px 0;bor
 .tab-btn{width:auto;margin:0;padding:8px 13px;border-radius:12px;background:#dce6f3;color:#1e293b;font-size:13px;font-weight:700}
 .tab-btn.active{background:linear-gradient(135deg,#0d9488,#0f766e);color:#fff}
 .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi-grid.viewer-3{grid-template-columns:repeat(3,1fr)}
 .kpi-card{border-radius:16px;padding:13px 14px;color:#fff;min-height:94px;display:flex;flex-direction:column;justify-content:center}
 .kpi-1{background:linear-gradient(135deg,#063875,#14b8a6)}
 .kpi-2{background:linear-gradient(135deg,#065460,#22c55e)}
@@ -125,6 +126,9 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 .password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:38px;height:34px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:#334155;font-size:19px;cursor:pointer}
 .password-toggle:hover{background:#e2e8f0}
 
+@media(max-width:640px){
+ .kpi-grid.viewer-3{grid-template-columns:1fr}
+}
 @media(max-width:480px){
  .invoice-actions,.grid{grid-template-columns:1fr}
  .brand-logo{max-width:175px;height:46px}
@@ -158,7 +162,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
   </section>
 
   <section id="login" class="panel hidden">
-    <h3>Login Administrator</h3>
+    <h3>Login</h3>
     <input id="username" placeholder="Username">
     <input id="password" type="password" placeholder="Password">
     <button type="button" onclick="login()">Masuk</button>
@@ -171,18 +175,18 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <button type="button" class="tab-btn" data-tab="customers" onclick="page('customers')">👥 Pelanggan</button>
       <button type="button" class="tab-btn" data-tab="packages" onclick="page('packages')">📦 Paket</button>
       <button type="button" class="tab-btn" data-tab="payments" onclick="page('payments')">💳 Pembayaran</button>
-      <button type="button" class="tab-btn" data-tab="expenses" onclick="page('expenses')">⊖ Pengeluaran</button>
+      <button type="button" class="tab-btn admin-only" data-tab="expenses" onclick="page('expenses')">⊖ Pengeluaran</button>
       <button type="button" class="tab-btn" data-tab="arrears" onclick="page('arrears')">⚠ Tunggakan</button>
       <button type="button" class="tab-btn" data-tab="reports" onclick="page('reports')">📊 Laporan</button>
-      <button type="button" class="tab-btn" data-tab="invoice" onclick="page('invoice')">📄 Cetak Tagihan JPG</button>
+      <button type="button" class="tab-btn admin-only" data-tab="invoice" onclick="page('invoice')">📄 Cetak Tagihan JPG</button>
       <button type="button" class="tab-btn" onclick="logout()">↪ Keluar</button>
     </nav>
 
-    <div class="kpi-grid">
+    <div id="kpiGrid" class="kpi-grid">
       <div class="kpi-card kpi-1"><span class="kpi-label">Pelanggan Aktif</span><div id="totalcust" class="kpi-val">0</div></div>
       <div class="kpi-card kpi-2"><span class="kpi-label">Sudah Bayar (Bulan Ini)</span><div id="paidcount" class="kpi-val">0</div></div>
       <div class="kpi-card kpi-3"><span class="kpi-label">Belum Bayar (Bulan Ini)</span><div id="duecount" class="kpi-val">0</div></div>
-      <div class="kpi-card kpi-4"><span class="kpi-label">Pemasukan (Bulan Ini)</span><div id="revenue" class="kpi-val">Rp0</div><div id="revsub" class="kpi-sub">Terpakai: Rp0 • Sisa: Rp0</div></div>
+      <div id="revenueCard" class="kpi-card kpi-4 admin-only"><span class="kpi-label">Pemasukan (Bulan Ini)</span><div id="revenue" class="kpi-val">Rp0</div><div id="revsub" class="kpi-sub">Terpakai: Rp0 • Sisa: Rp0</div></div>
     </div>
 
     <section id="dashboard" class="section-box">
@@ -190,7 +194,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <div id="dashdue" class="section-body"></div>
     </section>
 
-    <section class="section-box no-print">
+    <section id="quickActionsBox" class="section-box no-print admin-only">
       <div class="section-head">⚡ Aksi Cepat</div>
       <div class="section-body quick-stack">
         <button type="button" class="quick-btn q-blue" onclick="page('customers')">⊕ Tambah Pelanggan</button>
@@ -202,7 +206,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 
     <section id="customers" class="panel hidden">
       <h3>Data Pelanggan</h3>
-      <form id="customerform">
+      <form id="customerform" class="admin-only">
         <input type="hidden" id="cid">
         <label class="field-label" for="ccode">ID Pelanggan Unik (otomatis jika dikosongkan)</label>
         <input id="ccode" placeholder="Contoh: IDN-8K4M2P atau kostum sendiri">
@@ -219,12 +223,12 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
         <button type="button" class="secondary" onclick="resetCustomer()">Batal</button>
       </form>
       <input id="csearch" placeholder="Cari ID, nama, paket, atau alamat..." oninput="renderCustomers()">
-      <div class="wrap"><table><thead><tr><th>No</th><th>ID & Nama</th><th>Paket</th><th>Biaya</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="customerrows"></tbody></table></div>
+      <div class="wrap"><table><thead><tr><th>No</th><th>ID & Nama</th><th>Paket</th><th>Biaya</th><th>Status</th><th class="admin-only">Aksi</th></tr></thead><tbody id="customerrows"></tbody></table></div>
     </section>
 
     <section id="packages" class="panel hidden">
       <h3>Paket Internet</h3>
-      <form id="packageform">
+      <form id="packageform" class="admin-only">
         <input type="hidden" id="pid">
         <input id="pname" placeholder="Nama paket" required>
         <input id="pspeed" placeholder="Kecepatan (misal: 10 Mbps)">
@@ -237,32 +241,34 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     </section>
 
     <section id="payments" class="panel hidden">
-      <h3>Catat Pembayaran</h3>
-      <form id="paymentform">
-        <select id="paycustomer" required></select>
-        <input id="payamount" type="number" placeholder="Nominal pembayaran" required>
-        <label class="field-label" for="paydate">Tanggal Pembayaran</label>
-        <input id="paydate" type="date" required>
-        <div class="grid">
-          <div>
-            <label class="field-label" for="paymonth">Bulan Tagihan</label>
-            <input id="paymonth" type="month" required>
+      <div class="admin-only">
+        <h3>Catat Pembayaran</h3>
+        <form id="paymentform">
+          <select id="paycustomer" required></select>
+          <input id="payamount" type="number" placeholder="Nominal pembayaran" required>
+          <label class="field-label" for="paydate">Tanggal Pembayaran</label>
+          <input id="paydate" type="date" required>
+          <div class="grid">
+            <div>
+              <label class="field-label" for="paymonth">Bulan Tagihan</label>
+              <input id="paymonth" type="month" required>
+            </div>
+            <div>
+              <label class="field-label" for="paystatus">Status</label>
+              <select id="paystatus"><option value="paid">Bayar (Lunas)</option><option value="unpaid">Belum Bayar (Tunggakan)</option></select>
+            </div>
           </div>
-          <div>
-            <label class="field-label" for="paystatus">Status</label>
-            <select id="paystatus"><option value="paid">Bayar (Lunas)</option><option value="unpaid">Belum Bayar (Tunggakan)</option></select>
-          </div>
-        </div>
-        <select id="paymethod"><option value="Cash">Cash</option><option value="Transfer">Transfer</option></select>
-        <input id="paynote" placeholder="Catatan">
-        <button>Simpan pembayaran</button>
-      </form>
+          <select id="paymethod"><option value="Cash">Cash</option><option value="Transfer">Transfer</option></select>
+          <input id="paynote" placeholder="Catatan">
+          <button>Simpan pembayaran</button>
+        </form>
+      </div>
       <h3>Riwayat pembayaran</h3>
       <input id="psearch" placeholder="Cari nama pelanggan, bulan, status, atau metode..." oninput="renderPayments()">
-      <div class="wrap"><table><thead><tr><th>No</th><th>Tanggal</th><th>Nama</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody id="paymentrows"></tbody></table></div>
+      <div class="wrap"><table><thead><tr><th>No</th><th>Tanggal</th><th>Nama</th><th>Nominal</th><th class="admin-only">Aksi</th></tr></thead><tbody id="paymentrows"></tbody></table></div>
     </section>
 
-    <section id="expenses" class="panel hidden">
+    <section id="expenses" class="panel hidden admin-only">
       <h3>Catat Pengeluaran / Terpakai</h3>
       <form id="expenseform">
         <input id="expamount" type="number" placeholder="Nominal terpakai" required>
@@ -291,7 +297,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     </section>
 
     <!-- MENU INPUT & CETAK TAGIHAN JPG -->
-    <section id="invoice" class="panel hidden">
+    <section id="invoice" class="panel hidden admin-only">
       <h3>📄 Input & Cetak Tagihan Internet JPG</h3>
       <p><small>Pilih pelanggan untuk mengisi otomatis atau ketik manual, lalu buat gambar JPG & link preview untuk dikirim ke WhatsApp.</small></p>
 
@@ -392,12 +398,25 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 <script>
 const $=id=>document.getElementById(id);
 let customers=[],packages=[],payments=[],expenses=[];
+let currentUser={username:'Admin',role:'admin'};
 let invoiceBlob=null;
 let lastShareUrl='';
 const today=new Date().toISOString().slice(0,10);
 const monthNow=today.slice(0,7);
 const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const NL=String.fromCharCode(10);
+
+const isAdmin=()=>currentUser?.role==='admin';
+
+function applyRoleUI(){
+  const admin=isAdmin();
+  document.querySelectorAll('.admin-only').forEach(el=>el.classList.toggle('hidden',!admin));
+  $('kpiGrid').classList.toggle('viewer-3',!admin);
+  const activeTab=document.querySelector('.tab-btn[data-tab].active')?.dataset?.tab||'dashboard';
+  if(!admin&&(activeTab==='expenses'||activeTab==='invoice')){
+    page('dashboard');
+  }
+}
 
 function isValidYM(ym){
   const s=String(ym||'');
@@ -505,7 +524,11 @@ async function initialize(){
     $('setup').classList.toggle('hidden',s.admin_exists);
     $('login').classList.toggle('hidden',!s.admin_exists);
     if(s.admin_exists){
-      try{await api('/me');await openApp();}catch(e){}
+      try{
+        const me=await api('/me');
+        currentUser={username:me.username||'Admin',role:me.role||'admin'};
+        await openApp();
+      }catch(e){}
     }
   }catch(e){
     $('setup').classList.remove('hidden');
@@ -527,11 +550,11 @@ async function createAdmin(){
 }
 async function login(){
   try{
-    await api('/login',{method:'POST',body:JSON.stringify({
+    const res=await api('/login',{method:'POST',body:JSON.stringify({
       username:$('username').value,
       password:$('password').value
     })});
-    if($('username').value)$('adminname').textContent=$('username').value;
+    currentUser={username:res.username||$('username').value||'User',role:res.role||'viewer'};
     await openApp();
   }catch(e){$('loginmsg').textContent=e.message;}
 }
@@ -543,18 +566,23 @@ async function openApp(){
   $('setup').classList.add('hidden');
   $('login').classList.add('hidden');
   $('app').classList.remove('hidden');
+  $('adminname').textContent=currentUser.username+(isAdmin()?'':' (User)');
+  applyRoleUI();
   await refresh();
 }
 function page(id){
+  if(!isAdmin()&&(id==='expenses'||id==='invoice'))id='dashboard';
   document.querySelectorAll('#app .panel,#app #dashboard').forEach(x=>x.classList.add('hidden'));
   $(id).classList.remove('hidden');
   document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
 }
 function openInvoiceFromDash(){
+  if(!isAdmin())return;
   page('invoice');
   syncInvoiceStatusUI();
 }
 function openInvoiceForCustomer(id){
+  if(!isAdmin())return;
   page('invoice');
   $('invcustomer').value=String(id);
   fillInvoiceFromCustomer();
@@ -597,10 +625,12 @@ async function refresh(){
   payments=d.payments||[];
   expenses=d.expenses||[];
   render();
+  applyRoleUI();
   await loadArrears();
   await loadReport();
 }
 function sendReminderById(id){
+  if(!isAdmin())return;
   const c=customers.find(x=>Number(x.id)===Number(id));
   if(!c)return;
   const phone=digitsOnly(c.phone).replace(/^0/,'62');
@@ -608,17 +638,8 @@ function sendReminderById(id){
   if(phone)window.open('https://wa.me/'+phone+'?text='+msg,'_blank','noopener');
   else alert('Nomor WhatsApp '+c.name+' belum diisi.');
 }
-function openBillingById(id){
-  const c=customers.find(x=>Number(x.id)===Number(id));
-  if(!c)return;
-  page('payments');
-  $('paycustomer').value=c.id;
-  $('payamount').value=c.monthly_fee||'';
-  $('paymonth').value=monthNow;
-  $('paystatus').value='paid';
-  $('paynote').value='Tagihan '+labelBulan(monthNow);
-}
 function renderCustomers(){
+  const admin=isAdmin();
   const q=($('csearch')?.value||'').trim().toLowerCase();
   const list=customers.filter(c=>!q||
     formatCustCode(c).toLowerCase().includes(q)||
@@ -628,16 +649,18 @@ function renderCustomers(){
     String(c.start_month||'').toLowerCase().includes(q));
   $('customerrows').innerHTML=list.map((c,idx)=>{
     const code=formatCustCode(c);
+    const aksiTd=admin?('<td>'+
+      '<button type="button" class="small" onclick="editCustomer('+c.id+')">Edit</button>'+
+      '<button type="button" class="small" onclick="openInvoiceForCustomer('+c.id+')">JPG</button>'+
+      '<button type="button" class="small danger" onclick="deleteCustomer('+c.id+')">Hapus</button></td>'):'';
     return '<tr><td>'+(idx+1)+'</td><td><small><b>'+esc(code)+'</b></small><br><b>'+esc(c.name)+'</b><br><small>'+esc(c.phone||'-')+' • '+esc(c.address||'-')+'</small>'+
     (c.start_month?'<br><small>Mulai tagih: '+esc(labelBulan(c.start_month))+'</small>':'')+'</td>'+
     '<td>'+esc(c.package_name||'-')+'</td><td>'+money(c.monthly_fee)+'</td>'+
-    '<td>'+(c.status==='active'?'Aktif':'Nonaktif')+'</td><td>'+
-    '<button type="button" class="small" onclick="editCustomer('+c.id+')">Edit</button>'+
-    '<button type="button" class="small" onclick="openInvoiceForCustomer('+c.id+')">JPG</button>'+
-    '<button type="button" class="small danger" onclick="deleteCustomer('+c.id+')">Hapus</button></td></tr>';
+    '<td>'+(c.status==='active'?'Aktif':'Nonaktif')+'</td>'+aksiTd+'</tr>';
   }).join('');
 }
 function renderPayments(){
+  const admin=isAdmin();
   const q=($('psearch')?.value||'').trim().toLowerCase();
   const list=payments.slice(0,200).filter(p=>{
     if(!q)return true;
@@ -653,17 +676,19 @@ function renderPayments(){
       String(p.notes||'').toLowerCase().includes(q);
   });
   if(!list.length){
-    $('paymentrows').innerHTML='<tr><td colspan="5"><small>Tidak ada riwayat pembayaran yang cocok.</small></td></tr>';
+    $('paymentrows').innerHTML='<tr><td colspan="'+(admin?5:4)+'"><small>Tidak ada riwayat pembayaran yang cocok.</small></td></tr>';
     return;
   }
   $('paymentrows').innerHTML=list.map((p,idx)=>{
     const stLabel=isPaid(p)?'<span class="badge-ok">Lunas</span>':'<span class="badge-due">Belum Bayar</span>';
+    const aksiTd=admin?('<td><button type="button" class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td>'):'';
     return '<tr><td>'+(idx+1)+'</td><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+
       '<br><small>Bulan '+esc(payBulan(p)||'-')+' • '+stLabel+' • '+esc(p.method||'Cash')+'</small></td>'+
-      '<td>'+money(p.amount)+'</td><td><button type="button" class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td></tr>';
+      '<td>'+money(p.amount)+'</td>'+aksiTd+'</tr>';
   }).join('');
 }
 function renderExpenses(){
+  if(!isAdmin())return;
   const monthExpList=expenses.filter(x=>expBulan(x)===monthNow);
   const expTotal=monthExpList.reduce((a,x)=>a+Number(x.amount),0);
   const monthPaidList=payments.filter(p=>payBulan(p)===monthNow&&isPaid(p));
@@ -676,6 +701,7 @@ function renderExpenses(){
   ).join('');
 }
 function render(){
+  const admin=isAdmin();
   const monthPaidList=payments.filter(p=>payBulan(p)===monthNow&&isPaid(p));
   const cashInMonthList=payments.filter(p=>payTanggalBulan(p)===monthNow&&isPaid(p));
   const paidSet=new Set(monthPaidList.map(p=>Number(p.customer_id)));
@@ -687,8 +713,10 @@ function render(){
   $('totalcust').textContent=active.length;
   $('paidcount').textContent=paidSet.size;
   $('duecount').textContent=dueList.length;
-  $('revenue').textContent=money(revTotal);
-  $('revsub').innerHTML='Terpakai: '+money(expTotal)+' • Sisa: '+money(revTotal-expTotal)+'<br>Kas masuk bln ini: '+money(cashInTotal);
+  if(admin){
+    $('revenue').textContent=money(revTotal);
+    $('revsub').innerHTML='Terpakai: '+money(expTotal)+' • Sisa: '+money(revTotal-expTotal)+'<br>Kas masuk bln ini: '+money(cashInTotal);
+  }
 
   const curPkg=$('cpackage').value;
   const editingCustId=Number($('cid').value||0);
@@ -711,18 +739,20 @@ function render(){
   $('packagerows').innerHTML=packages.map(p=>
     '<div class="card"><b>'+esc(p.name)+'</b>'+(p.speed?' • <small>'+esc(p.speed)+'</small>':'')+' • '+money(p.monthly_fee)+
     (p.description?'<br><small>'+esc(p.description)+'</small>':'')+
-    '<br><button type="button" class="small" onclick="editPackage('+p.id+')">Edit</button>'+
-    '<button type="button" class="small danger" onclick="deletePackage('+p.id+')">Hapus</button></div>'
+    (admin?('<br><button type="button" class="small" onclick="editPackage('+p.id+')">Edit</button>'+
+    '<button type="button" class="small danger" onclick="deletePackage('+p.id+')">Hapus</button>'):'')+'</div>'
   ).join('');
   $('dashdue').innerHTML=dueList.length?dueList.map((c,idx)=>{
     const pkg=findMatchingPackage(c);
     const subText=pkg?.speed?esc(pkg.speed):(c.package_name?esc(c.package_name):money(c.monthly_fee||0));
     const isArrears=payments.some(p=>Number(p.customer_id)===Number(c.id)&&!isPaid(p)&&!paidSet.has(Number(c.id)));
+    const actionsHtml=admin?(
+      '<button type="button" class="warn-link" onclick="sendReminderById('+c.id+')">🕒 Kirim Peringatan</button>'+
+      '<button type="button" class="doc-btn" title="Cetak JPG" onclick="openInvoiceForCustomer('+c.id+')">📄</button>'
+    ):'';
     return '<div class="due-item"><div class="due-left"><div class="due-num">'+(idx+1)+'.</div><div><div class="due-name">'+esc(c.name)+' <small>('+esc(formatCustCode(c))+')</small></div><div class="due-pkg">'+subText+'</div></div></div>'+
       '<div class="due-actions"><span class="pill-status '+(isArrears?'pill-tunggakan':'pill-belum')+'">'+
-      (isArrears?'Tunggakan':'Belum Bayar')+'</span>'+
-      '<button type="button" class="warn-link" onclick="sendReminderById('+c.id+')">🕒 Kirim Peringatan</button>'+
-      '<button type="button" class="doc-btn" title="Cetak JPG" onclick="openInvoiceForCustomer('+c.id+')">📄</button></div></div>';
+      (isArrears?'Tunggakan':'Belum Bayar')+'</span>'+actionsHtml+'</div></div>';
   }).join(''):'<p class="badge-ok">Semua '+active.length+' pelanggan aktif sudah lunas pada bulan '+esc(labelBulan(monthNow))+'.</p>';
 }
 function resetCustomer(){
@@ -734,6 +764,7 @@ function resetCustomer(){
   $('csavebtn').textContent='Simpan pelanggan';
 }
 function editCustomer(id){
+  if(!isAdmin())return;
   const c=customers.find(x=>Number(x.id)===Number(id));
   if(!c)return;
   $('cid').value=c.id;
@@ -754,6 +785,7 @@ function resetPackage(){
   $('psavebtn').textContent='Simpan paket';
 }
 function editPackage(id){
+  if(!isAdmin())return;
   const p=packages.find(x=>Number(x.id)===Number(id));
   if(!p)return;
   $('pid').value=p.id;
@@ -780,6 +812,7 @@ $('paydate').addEventListener('change',()=>{
 
 $('customerform').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(!isAdmin())return;
   const pkgName=String($('cpackage').value||'').trim();
   const matchedPkg=packages.find(p=>String(p.name||'').trim().toLowerCase()===pkgName.toLowerCase());
   const b={
@@ -801,6 +834,7 @@ $('customerform').addEventListener('submit',async e=>{
 });
 $('packageform').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(!isAdmin())return;
   const id=String($('pid').value||'').trim();
   const isEdit=!!id;
   const b={id,name:$('pname').value.trim(),speed:$('pspeed').value.trim(),monthly_fee:Number($('pfee').value),description:$('pdesc').value.trim()};
@@ -813,6 +847,7 @@ $('packageform').addEventListener('submit',async e=>{
 });
 $('paymentform').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(!isAdmin())return;
   const custId=Number($('paycustomer').value);
   const payDateVal=$('paydate').value;
   const rawMonth=String($('paymonth').value||payDateVal||'').slice(0,7);
@@ -853,6 +888,7 @@ $('paymentform').addEventListener('submit',async e=>{
 });
 $('expenseform').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(!isAdmin())return;
   try{
     await api('/expenses',{method:'POST',body:JSON.stringify({
       amount:Number($('expamount').value),
@@ -866,22 +902,22 @@ $('expenseform').addEventListener('submit',async e=>{
   }catch(e){alert(e.message);}
 });
 async function deleteCustomer(id){
-  if(!confirm('Hapus pelanggan ini?'))return;
+  if(!isAdmin()||!confirm('Hapus pelanggan ini?'))return;
   try{await api('/customers?id='+id,{method:'DELETE'});await refresh();}
   catch(e){alert(e.message);}
 }
 async function deletePackage(id){
-  if(!confirm('Hapus paket ini?'))return;
+  if(!isAdmin()||!confirm('Hapus paket ini?'))return;
   try{await api('/packages?id='+id,{method:'DELETE'});await refresh();}
   catch(e){alert(e.message);}
 }
 async function deletePayment(id){
-  if(!confirm('Hapus data pembayaran ini?'))return;
+  if(!isAdmin()||!confirm('Hapus data pembayaran ini?'))return;
   try{await api('/payments?id='+id,{method:'DELETE'});await refresh();}
   catch(e){alert(e.message);}
 }
 async function deleteExpense(id){
-  if(!confirm('Hapus data pengeluaran ini?'))return;
+  if(!isAdmin()||!confirm('Hapus data pengeluaran ini?'))return;
   try{await api('/expenses?id='+id,{method:'DELETE'});await refresh();}
   catch(e){alert(e.message);}
 }
@@ -906,16 +942,20 @@ async function loadArrears(){
 }
 async function loadReport(){
   try{
+    const admin=isAdmin();
     const m=$('reportmonth').value||monthNow;
     const d=await api('/report?month='+encodeURIComponent(m));
     const expTotal=Number(d.expense_total||0);
     const netTotal=Number(d.net_total!=null?d.net_total:(Number(d.total||0)-expTotal));
-    const expRows=(d.expenses||[]).map(x=>
+    const expRows=admin?(d.expenses||[]).map(x=>
       '<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(x.notes||'-')+'</td>'+
       '<td><span class="badge-due">-'+money(x.amount)+'</span></td></tr>'
-    ).join('');
-    $('reportdata').innerHTML='<h3>Total Lunas ('+esc(labelBulan(m))+'): '+money(d.total)+'</h3>'+
-      '<p><small>'+d.count+' lunas • Terpakai: '+money(expTotal)+' • Sisa: '+money(netTotal)+'</small></p>'+
+    ).join(''):'';
+    const headingHtml=admin?('<h3>Total Lunas ('+esc(labelBulan(m))+'): '+money(d.total)+'</h3>'+
+      '<p><small>'+d.count+' lunas • Terpakai: '+money(expTotal)+' • Sisa: '+money(netTotal)+'</small></p>'):
+      ('<h3>Rekap Pembayaran Lunas ('+esc(labelBulan(m))+')</h3>'+
+      '<p><small>'+d.count+' pelanggan lunas</small></p>');
+    $('reportdata').innerHTML=headingHtml+
       '<div class="wrap"><table><tr><th>Tanggal</th><th>Nama / Keperluan</th><th>Nominal</th></tr>'+
       (d.items||[]).map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+'</td><td>'+money(p.amount)+'</td></tr>').join('')+
       expRows+'</table></div>';
@@ -1187,6 +1227,7 @@ async function createShareLink(data){
 
 $('invoiceform').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(!isAdmin())return;
   const statusVal=$('invstatus').value;
   const isLunas=String(statusVal||'').toUpperCase()==='LUNAS';
   const data={
@@ -1724,22 +1765,23 @@ function getCookie(req){
   return item?item.slice('idnet_session='.length):'';
 }
 function getSecret(env){return env?.AUTH_SECRET||FALLBACK_SECRET;}
-async function createToken(username,secret){
+async function createToken(username,role,secret){
   const payload=b64(enc.encode(JSON.stringify({
-    username,exp:Date.now()+7*24*60*60*1000
+    username,role:role||'admin',exp:Date.now()+7*24*60*60*1000
   })));
   return payload+'.'+await hmac(payload,secret);
 }
-async function checkToken(req,secret){
+async function getSession(req,secret){
   try{
     const token=getCookie(req);
-    if(!token||!secret)return false;
+    if(!token||!secret)return null;
     const parts=token.split('.');
-    if(parts.length!==2)return false;
-    if(await hmac(parts[0],secret)!==parts[1])return false;
+    if(parts.length!==2)return null;
+    if(await hmac(parts[0],secret)!==parts[1])return null;
     const data=JSON.parse(dec.decode(unb64(parts[0])));
-    return !!data.username&&data.exp>Date.now();
-  }catch(e){return false;}
+    if(!data.username||data.exp<=Date.now())return null;
+    return {username:String(data.username),role:data.role==='viewer'?'viewer':'admin'};
+  }catch(e){return null;}
 }
 function monthRange(startYM,endYM){
   if(!startYM||!endYM||startYM>endYM)return endYM?[endYM]:[];
@@ -1773,6 +1815,7 @@ async function isDuplicateCustomerCode(db,code,excludeId=0){
 async function ensureSchema(db){
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS admins (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL)'),
+    db.prepare("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'viewer')"),
     db.prepare("CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_code TEXT, name TEXT NOT NULL, phone TEXT, address TEXT, package_id INTEGER, package_name TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, start_month TEXT, status TEXT NOT NULL DEFAULT 'active')"),
     db.prepare('CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, speed TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, description TEXT)'),
     db.prepare("CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL, amount INTEGER NOT NULL, payment_date TEXT NOT NULL, billing_month TEXT, status TEXT NOT NULL DEFAULT 'paid', method TEXT NOT NULL DEFAULT 'Cash', notes TEXT)"),
@@ -1834,12 +1877,24 @@ async function apiHandler(req,env,url){
 
   if(path==='/login'&&method==='POST'){
     const b=await req.json();
-    const admin=await db.prepare('SELECT id,username,password_hash FROM admins WHERE username=?').bind(String(b.username||'').trim()).first();
-    if(!admin||!(await verifyPassword(b.password||'',admin.password_hash)))return json({error:'Username atau password salah.'},401);
-    const token=await createToken(admin.username,authSecret);
-    return json({ok:true},200,{
-      'set-cookie':'idnet_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'
-    });
+    const uname=String(b.username||'').trim();
+    const pass=b.password||'';
+    const admin=await db.prepare('SELECT id,username,password_hash FROM admins WHERE username=?').bind(uname).first();
+    if(admin&&(await verifyPassword(pass,admin.password_hash))){
+      const token=await createToken(admin.username,'admin',authSecret);
+      return json({ok:true,username:admin.username,role:'admin'},200,{
+        'set-cookie':'idnet_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'
+      });
+    }
+    const viewer=await db.prepare('SELECT id,username,password_hash,role FROM users WHERE username=?').bind(uname).first();
+    if(viewer&&(await verifyPassword(pass,viewer.password_hash))){
+      const role=viewer.role==='admin'?'admin':'viewer';
+      const token=await createToken(viewer.username,role,authSecret);
+      return json({ok:true,username:viewer.username,role},200,{
+        'set-cookie':'idnet_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800'
+      });
+    }
+    return json({error:'Username atau password salah.'},401);
   }
 
   if(path==='/logout'&&method==='POST'){
@@ -1847,12 +1902,29 @@ async function apiHandler(req,env,url){
       'set-cookie':'idnet_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'
     });
   }
+
+  const session=await getSession(req,authSecret);
   if(path==='/me'&&method==='GET'){
-    return await checkToken(req,authSecret)?json({ok:true}):json({error:'Login diperlukan.'},401);
+    return session?json({ok:true,username:session.username,role:session.role}):json({error:'Login diperlukan.'},401);
   }
-  if(!await checkToken(req,authSecret))return json({error:'Silakan login kembali.'},401);
+  if(!session)return json({error:'Silakan login kembali.'},401);
+
+  if(path==='/users'&&method==='POST'){
+    if(session.role!=='admin')return json({error:'Hanya admin yang dapat menambah user.'},403);
+    const b=await req.json();
+    const uname=String(b.username||'').trim();
+    const pass=String(b.password||'');
+    if(!uname||pass.length<8)return json({error:'Username wajib dan password minimal 8 karakter.'},400);
+    const existsAdmin=await db.prepare('SELECT id FROM admins WHERE username=?').bind(uname).first();
+    const existsUser=await db.prepare('SELECT id FROM users WHERE username=?').bind(uname).first();
+    if(existsAdmin||existsUser)return json({error:'Username sudah digunakan.'},409);
+    const hashed=await makePassword(pass);
+    await db.prepare("INSERT INTO users(username,password_hash,role) VALUES(?,?,'viewer')").bind(uname,hashed).run();
+    return json({ok:true,username:uname,role:'viewer'});
+  }
 
   if(path==='/invoice-shares'&&method==='POST'){
+    if(session.role!=='admin')return json({error:'Akses ditolak: hanya admin.'},403);
     const b=await req.json();
     const name=String(b.name||'').trim();
     const address=String(b.address||'').trim();
@@ -1880,21 +1952,23 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/data'&&method==='GET'){
+    const isAdminUser=session.role==='admin';
     const [c,p,pay,exp]=await Promise.all([
       db.prepare('SELECT * FROM customers ORDER BY name').all(),
       db.prepare('SELECT * FROM packages ORDER BY monthly_fee').all(),
       db.prepare('SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id ORDER BY payments.id DESC LIMIT 200').all(),
-      db.prepare('SELECT * FROM expenses ORDER BY id DESC LIMIT 200').all()
+      isAdminUser?db.prepare('SELECT * FROM expenses ORDER BY id DESC LIMIT 200').all():Promise.resolve({results:[]})
     ]);
     return json({
       customers:c.results,
       packages:p.results,
       payments:pay.results,
-      expenses:exp.results
+      expenses:isAdminUser?exp.results:[]
     });
   }
 
   if(path==='/customers'&&(method==='POST'||method==='PUT')){
+    if(session.role!=='admin')return json({error:'Akses ditolak: hanya admin.'},403);
     const b=await req.json();
     if(!String(b.name||'').trim())return json({error:'Nama pelanggan wajib diisi.'},400);
     const rawStart=String(b.start_month||'').slice(0,7);
@@ -1932,6 +2006,7 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/customers'&&method==='DELETE'){
+    if(session.role!=='admin')return json({error:'Akses ditolak: hanya admin.'},403);
     const id=Number(url.searchParams.get('id'));
     if(!id)return json({error:'ID pelanggan tidak valid.'},400);
     const used=await db.prepare('SELECT COUNT(*) AS total FROM payments WHERE customer_id=?').bind(id).first();
@@ -1941,6 +2016,7 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/packages'&&(method==='POST'||method==='PUT')){
+    if(session.role!=='admin')return json({error:'Akses ditolak: hanya admin.'},403);
     const b=await req.json();
     const newName=String(b.name||'').trim();
     if(!newName)return json({error:'Nama paket wajib.'},400);
@@ -1970,6 +2046,7 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/packages'&&method==='DELETE'){
+    if(session.role!=='admin')return json({error:'Akses ditolak: hanya admin.'},403);
     const id=Number(url.searchParams.get('id'));
     if(!id)return json({error:'ID paket tidak valid.'},400);
     const pkg=await db.prepare('SELECT name FROM packages WHERE id=?').bind(id).first();
@@ -1982,6 +2059,7 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/payments'&&method==='POST'){
+    if(session.role!=='admin')return json({error:'Akses ditolak: hanya admin.'},403);
     const b=await req.json();
     if(!b.customer_id||!b.payment_date||Number(b.amount)<=0)return json({error:'Data pembayaran belum lengkap.'},400);
     const st=b.status==='unpaid'?'unpaid':'paid';
@@ -1994,6 +2072,7 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/payments'&&method==='DELETE'){
+    if(session.role!=='admin')return json({error:'Akses ditolak: hanya admin.'},403);
     const id=Number(url.searchParams.get('id'));
     if(!id)return json({error:'ID pembayaran tidak valid.'},400);
     await db.prepare('DELETE FROM payments WHERE id=?').bind(id).run();
@@ -2001,6 +2080,7 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/expenses'&&method==='POST'){
+    if(session.role!=='admin')return json({error:'Akses ditolak: hanya admin.'},403);
     const b=await req.json();
     if(!b.expense_date||Number(b.amount)<=0)return json({error:'Data pengeluaran belum lengkap.'},400);
     await db.prepare('INSERT INTO expenses(amount,expense_date,notes) VALUES(?,?,?)')
@@ -2009,6 +2089,7 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/expenses'&&method==='DELETE'){
+    if(session.role!=='admin')return json({error:'Akses ditolak: hanya admin.'},403);
     const id=Number(url.searchParams.get('id'));
     if(!id)return json({error:'ID pengeluaran tidak valid.'},400);
     await db.prepare('DELETE FROM expenses WHERE id=?').bind(id).run();
@@ -2069,20 +2150,21 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/report'&&method==='GET'){
+    const isAdminUser=session.role==='admin';
     const rawMonth=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
     const month=/^\d{4}-\d{2}$/.test(rawMonth)?rawMonth:new Date().toISOString().slice(0,7);
     const [d,expRes]=await Promise.all([
       db.prepare("SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id WHERE COALESCE(NULLIF(payments.billing_month,''),substr(payments.payment_date,1,7))=? AND COALESCE(payments.status,'paid')!='unpaid' ORDER BY payments.payment_date DESC").bind(month).all(),
-      db.prepare('SELECT * FROM expenses WHERE substr(expense_date,1,7)=? ORDER BY expense_date DESC, id DESC').bind(month).all()
+      isAdminUser?db.prepare('SELECT * FROM expenses WHERE substr(expense_date,1,7)=? ORDER BY expense_date DESC, id DESC').bind(month).all():Promise.resolve({results:[]})
     ]);
     const total=d.results.reduce((sum,p)=>sum+Number(p.amount),0);
-    const expenseTotal=(expRes.results||[]).reduce((sum,x)=>sum+Number(x.amount),0);
+    const expenseTotal=isAdminUser?(expRes.results||[]).reduce((sum,x)=>sum+Number(x.amount),0):0;
     return json({
       items:d.results,
-      expenses:expRes.results||[],
-      total,
+      expenses:isAdminUser?(expRes.results||[]):[],
+      total:isAdminUser?total:0,
       expense_total:expenseTotal,
-      net_total:total-expenseTotal,
+      net_total:isAdminUser?(total-expenseTotal):0,
       count:d.results.length
     });
   }
