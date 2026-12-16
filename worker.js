@@ -44,7 +44,7 @@ const html = `<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${FAVICON_HEAD_TAGS}
-<title>IDNET2021 Catatan</title>
+<title>IDNET2021 Billing</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#eef3f9;--surface:#fff;--ink:#0f172a;--muted:#64748b;--teal:#0d9488}
