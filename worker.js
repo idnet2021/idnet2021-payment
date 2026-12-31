@@ -804,11 +804,19 @@ function render(){
     return '<div class="due-item"><div class="due-left"><div class="due-num">'+(idx+1)+'.</div><div><div class="due-name">'+esc(c.name)+' <small>('+esc(formatCustCode(c))+')</small></div><div class="due-pkg">'+subText+(blnCount>1?' • Total '+money(totalDue):'')+'</div></div></div>'+
       '<div class="due-actions"><span class="pill-status '+(entry.isArrears?'pill-tunggakan':'pill-belum')+'">'+
       esc(badgeLabel)+'</span>'+
-      '<button type="button" class="small" onclick="openBillingById('+c.id+',\''+esc(entry.oldestUnpaid)+'\')">Bayar</button>'+
-      '<button type="button" class="warn-link" onclick="sendReminderById('+c.id+',\''+esc(reminderPeriod)+'\')">🕒 Kirim Peringatan</button>'+
-      '<button type="button" class="doc-btn" title="Cetak JPG" onclick="openInvoiceForCustomer('+c.id+',\''+esc(entry.oldestUnpaid)+'\')">📄</button></div></div>';
+      '<button type="button" class="small due-pay-btn" data-id="'+c.id+'" data-month="'+esc(entry.oldestUnpaid)+'">Bayar</button>'+
+      '<button type="button" class="warn-link due-warn-btn" data-id="'+c.id+'" data-period="'+esc(reminderPeriod)+'">🕒 Kirim Peringatan</button>'+
+      '<button type="button" class="doc-btn due-jpg-btn" title="Cetak JPG" data-id="'+c.id+'" data-month="'+esc(entry.oldestUnpaid)+'">📄</button></div></div>';
   }).join(''):'<p class="badge-ok">Semua '+billedActive.length+' pelanggan aktif sudah lunas pada periode '+esc(labelBulan(monthNow))+'.</p>';
 }
+$('dashdue').addEventListener('click',e=>{
+  const payBtn=e.target.closest('.due-pay-btn');
+  if(payBtn){openBillingById(payBtn.dataset.id,payBtn.dataset.month);return;}
+  const warnBtn=e.target.closest('.due-warn-btn');
+  if(warnBtn){sendReminderById(warnBtn.dataset.id,warnBtn.dataset.period);return;}
+  const jpgBtn=e.target.closest('.due-jpg-btn');
+  if(jpgBtn){openInvoiceForCustomer(jpgBtn.dataset.id,jpgBtn.dataset.month);}
+});
 function resetCustomer(){
   $('customerform').reset();
   $('cid').value='';
