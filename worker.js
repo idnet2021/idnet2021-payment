@@ -80,7 +80,8 @@ button.small{width:auto;padding:6px 10px;font-size:12px;margin:2px 4px 2px 0;bor
 .kpi-val{margin:4px 0 0;font-size:20px;font-weight:800;word-break:break-word}
 .kpi-sub{margin-top:4px;font-size:11px;line-height:1.35}
 .section-box{background:#fff;border-radius:16px;margin:12px 0;overflow:hidden;border:1px solid #e2ebf5}
-.section-head{background:#d7e5f7;color:#0f294a;padding:11px 14px;font-size:15px;font-weight:800}
+.section-head{background:#d7e5f7;color:#0f294a;padding:11px 14px;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.section-head small{font-weight:700;color:#1e3a5f}
 .section-body{padding:6px 14px 12px}
 .due-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 0;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
 .due-left{display:flex;align-items:flex-start;gap:10px}
@@ -179,14 +180,17 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
     </nav>
 
     <div class="kpi-grid">
-      <div class="kpi-card kpi-1"><span class="kpi-label">Pelanggan Aktif</span><div id="totalcust" class="kpi-val">0</div></div>
-      <div class="kpi-card kpi-2"><span class="kpi-label">Sudah Bayar (Bulan Ini)</span><div id="paidcount" class="kpi-val">0</div></div>
-      <div class="kpi-card kpi-3"><span class="kpi-label">Belum Bayar (Bulan Ini)</span><div id="duecount" class="kpi-val">0</div></div>
-      <div class="kpi-card kpi-4"><span class="kpi-label">Pemasukan (Bulan Ini)</span><div id="revenue" class="kpi-val">Rp0</div><div id="revsub" class="kpi-sub">Terpakai: Rp0 • Sisa: Rp0</div></div>
+      <div class="kpi-card kpi-1"><span class="kpi-label">Pelanggan Aktif</span><div id="totalcust" class="kpi-val">0</div><div id="custsub" class="kpi-sub">Tertagih periode ini: 0</div></div>
+      <div class="kpi-card kpi-2"><span class="kpi-label">Sudah Bayar (Periode Ini)</span><div id="paidcount" class="kpi-val">0</div><div id="paidsub" class="kpi-sub">Basis tagihan aktif</div></div>
+      <div class="kpi-card kpi-3"><span class="kpi-label">Belum Bayar (Periode Ini)</span><div id="duecount" class="kpi-val">0</div><div id="duesub" class="kpi-sub">Tunggakan lintas bulan: 0</div></div>
+      <div class="kpi-card kpi-4"><span class="kpi-label">Tagihan Lunas (Periode Ini)</span><div id="revenue" class="kpi-val">Rp0</div><div id="revsub" class="kpi-sub">Kas masuk: Rp0 • Terpakai: Rp0 • Sisa: Rp0</div></div>
     </div>
 
     <section id="dashboard" class="section-box">
-      <div class="section-head">📊 Dashboard Tunggakan Bulan Ini</div>
+      <div class="section-head">
+        <span>📊 Dashboard Tagihan & Tunggakan</span>
+        <small id="dashperiod">-</small>
+      </div>
       <div id="dashdue" class="section-body"></div>
     </section>
 
@@ -241,11 +245,11 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <form id="paymentform">
         <select id="paycustomer" required></select>
         <input id="payamount" type="number" placeholder="Nominal pembayaran" required>
-        <label class="field-label" for="paydate">Tanggal Pembayaran</label>
+        <label class="field-label" for="paydate">Tanggal Pembayaran (Kas Masuk)</label>
         <input id="paydate" type="date" required>
         <div class="grid">
           <div>
-            <label class="field-label" for="paymonth">Bulan Tagihan</label>
+            <label class="field-label" for="paymonth">Bulan Tagihan (Basis Tagihan)</label>
             <input id="paymonth" type="month" required>
           </div>
           <div>
@@ -394,8 +398,15 @@ const $=id=>document.getElementById(id);
 let customers=[],packages=[],payments=[],expenses=[];
 let invoiceBlob=null;
 let lastShareUrl='';
-const today=new Date().toISOString().slice(0,10);
-const monthNow=today.slice(0,7);
+function localToday(){
+  const d=new Date();
+  const y=d.getFullYear();
+  const m=String(d.getMonth()+1).padStart(2,'0');
+  const day=String(d.getDate()).padStart(2,'0');
+  return y+'-'+m+'-'+day;
+}
+let today=localToday();
+let monthNow=today.slice(0,7);
 const NAMA_BULAN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const NL=String.fromCharCode(10);
 
@@ -422,6 +433,20 @@ function safeSlug(val){
     const ch=s[i];
     const ok=(ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch==='_'||ch==='-';
     out+=ok?ch:'_';
+  }
+  return out;
+}
+function monthRangeClient(startYM,endYM){
+  if(!isValidYM(startYM)||!isValidYM(endYM)||startYM>endYM)return isValidYM(endYM)?[endYM]:[];
+  let [y,m]=startYM.split('-').map(Number);
+  const [ey,em]=endYM.split('-').map(Number);
+  const out=[];
+  let guard=0;
+  while((y<ey||(y===ey&&m<=em))&&guard<60){
+    out.push(y+'-'+String(m).padStart(2,'0'));
+    m++;
+    if(m>12){m=1;y++;}
+    guard++;
   }
   return out;
 }
@@ -554,10 +579,11 @@ function openInvoiceFromDash(){
   page('invoice');
   syncInvoiceStatusUI();
 }
-function openInvoiceForCustomer(id){
+function openInvoiceForCustomer(id,targetMonth=''){
   page('invoice');
   $('invcustomer').value=String(id);
   fillInvoiceFromCustomer();
+  if(isValidYM(targetMonth))$('invperiod').value=targetMonth;
 }
 function syncInvoiceStatusUI(){
   const isLunas=String($('invstatus').value||'').toUpperCase()==='LUNAS';
@@ -591,6 +617,8 @@ function fillInvoiceFromCustomer(){
   syncInvoiceStatusUI();
 }
 async function refresh(){
+  today=localToday();
+  monthNow=today.slice(0,7);
   const d=await api('/data');
   customers=d.customers||[];
   packages=d.packages||[];
@@ -600,23 +628,25 @@ async function refresh(){
   await loadArrears();
   await loadReport();
 }
-function sendReminderById(id){
+function sendReminderById(id,periodeLabel=''){
   const c=customers.find(x=>Number(x.id)===Number(id));
   if(!c)return;
   const phone=digitsOnly(c.phone).replace(/^0/,'62');
-  const msg=encodeURIComponent('Halo '+c.name+' ('+formatCustCode(c)+'), pengingat tagihan internet IDNET2021 periode '+labelBulan(monthNow)+' sebesar '+money(c.monthly_fee||0)+'. Terima kasih.');
+  const label=periodeLabel||labelBulan(monthNow);
+  const msg=encodeURIComponent('Halo '+c.name+' ('+formatCustCode(c)+'), pengingat tagihan internet IDNET2021 periode '+label+' sebesar '+money(c.monthly_fee||0)+'. Terima kasih.');
   if(phone)window.open('https://wa.me/'+phone+'?text='+msg,'_blank','noopener');
   else alert('Nomor WhatsApp '+c.name+' belum diisi.');
 }
-function openBillingById(id){
+function openBillingById(id,targetMonth=''){
   const c=customers.find(x=>Number(x.id)===Number(id));
   if(!c)return;
+  const ym=isValidYM(targetMonth)?targetMonth:monthNow;
   page('payments');
   $('paycustomer').value=c.id;
   $('payamount').value=c.monthly_fee||'';
-  $('paymonth').value=monthNow;
+  $('paymonth').value=ym;
   $('paystatus').value='paid';
-  $('paynote').value='Tagihan '+labelBulan(monthNow);
+  $('paynote').value='Tagihan '+labelBulan(ym);
 }
 function renderCustomers(){
   const q=($('csearch')?.value||'').trim().toLowerCase();
@@ -659,17 +689,16 @@ function renderPayments(){
   $('paymentrows').innerHTML=list.map((p,idx)=>{
     const stLabel=isPaid(p)?'<span class="badge-ok">Lunas</span>':'<span class="badge-due">Belum Bayar</span>';
     return '<tr><td>'+(idx+1)+'</td><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+
-      '<br><small>Bulan '+esc(payBulan(p)||'-')+' • '+stLabel+' • '+esc(p.method||'Cash')+'</small></td>'+
+      '<br><small>Tagihan '+esc(labelBulan(payBulan(p)||'-'))+' • '+stLabel+' • '+esc(p.method||'Cash')+'</small></td>'+
       '<td>'+money(p.amount)+'</td><td><button type="button" class="small danger" onclick="deletePayment('+p.id+')">Hapus</button></td></tr>';
   }).join('');
 }
 function renderExpenses(){
   const monthExpList=expenses.filter(x=>expBulan(x)===monthNow);
   const expTotal=monthExpList.reduce((a,x)=>a+Number(x.amount),0);
-  const monthPaidList=payments.filter(p=>payBulan(p)===monthNow&&isPaid(p));
-  const revTotal=monthPaidList.reduce((a,p)=>a+Number(p.amount),0);
-  const remTotal=revTotal-expTotal;
-  $('expsummary').innerHTML='<p><small>Bulan <b>'+esc(labelBulan(monthNow))+'</b> — Pemasukan: <b>'+money(revTotal)+'</b> | Terpakai: <b class="badge-due">'+money(expTotal)+'</b> | Sisa: <b class="'+(remTotal>=0?'badge-ok':'badge-due')+'">'+money(remTotal)+'</b></small></p>';
+  const cashInTotal=payments.filter(p=>payTanggalBulan(p)===monthNow&&isPaid(p)).reduce((a,p)=>a+Number(p.amount),0);
+  const remTotal=cashInTotal-expTotal;
+  $('expsummary').innerHTML='<p><small>Bulan <b>'+esc(labelBulan(monthNow))+'</b> — Kas Masuk: <b>'+money(cashInTotal)+'</b> | Terpakai: <b class="badge-due">'+money(expTotal)+'</b> | Sisa Kas: <b class="'+(remTotal>=0?'badge-ok':'badge-due')+'">'+money(remTotal)+'</b></small></p>';
   $('expenserows').innerHTML=expenses.slice(0,100).map(x=>
     '<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(x.notes||'-')+'<br><small>Bulan '+esc(expBulan(x)||'-')+'</small></td>'+
     '<td>'+money(x.amount)+'</td><td><button type="button" class="small danger" onclick="deleteExpense('+x.id+')">Hapus</button></td></tr>'
@@ -680,15 +709,63 @@ function render(){
   const cashInMonthList=payments.filter(p=>payTanggalBulan(p)===monthNow&&isPaid(p));
   const paidSet=new Set(monthPaidList.map(p=>Number(p.customer_id)));
   const active=customers.filter(c=>c.status==='active');
-  const dueList=active.filter(c=>!paidSet.has(Number(c.id)));
+  const billedActive=active.filter(c=>!isValidYM(c.start_month)||c.start_month<=monthNow);
+
+  const paidByCust=new Map();
+  const minMonthByCust=new Map();
+  for(const p of payments){
+    const m=payBulan(p);
+    if(!isValidYM(m))continue;
+    const cid=Number(p.customer_id);
+    if(!minMonthByCust.has(cid)||m<minMonthByCust.get(cid))minMonthByCust.set(cid,m);
+    if(isPaid(p)){
+      if(!paidByCust.has(cid))paidByCust.set(cid,new Set());
+      paidByCust.get(cid).add(m);
+    }
+  }
+
+  const dueEntries=[];
+  let multiMonthArrearsCount=0;
+  let totalArrearsAmount=0;
+
+  for(const c of billedActive){
+    const cid=Number(c.id);
+    const startM=isValidYM(c.start_month)?c.start_month:(minMonthByCust.get(cid)||monthNow);
+    const months=monthRangeClient(startM,monthNow);
+    const pSet=paidByCust.get(cid)||new Set();
+    const unpaidMonths=months.filter(m=>!pSet.has(m));
+    if(unpaidMonths.length>0){
+      const isArrears=unpaidMonths.some(m=>m<monthNow);
+      if(isArrears){
+        multiMonthArrearsCount++;
+        totalArrearsAmount+=unpaidMonths.length*Number(c.monthly_fee||0);
+      }
+      dueEntries.push({
+        customer:c,
+        unpaidMonths,
+        oldestUnpaid:unpaidMonths[0],
+        unpaidCurrentMonth:!pSet.has(monthNow),
+        isArrears
+      });
+    }
+  }
+
+  const dueCurrentCount=billedActive.filter(c=>!paidSet.has(Number(c.id))).length;
+  const paidCurrentCount=billedActive.filter(c=>paidSet.has(Number(c.id))).length;
   const revTotal=monthPaidList.reduce((a,p)=>a+Number(p.amount),0);
   const cashInTotal=cashInMonthList.reduce((a,p)=>a+Number(p.amount),0);
   const expTotal=expenses.filter(x=>expBulan(x)===monthNow).reduce((a,x)=>a+Number(x.amount),0);
+  const sisaKas=cashInTotal-expTotal;
+
   $('totalcust').textContent=active.length;
-  $('paidcount').textContent=paidSet.size;
-  $('duecount').textContent=dueList.length;
+  $('custsub').textContent='Periode '+labelBulan(monthNow)+': '+billedActive.length+' tagihan';
+  $('paidcount').textContent=paidCurrentCount;
+  $('paidsub').textContent='Lunas '+labelBulan(monthNow);
+  $('duecount').textContent=dueCurrentCount;
+  $('duesub').textContent='Tunggakan akumulasi: '+multiMonthArrearsCount+' org ('+money(totalArrearsAmount)+')';
   $('revenue').textContent=money(revTotal);
-  $('revsub').innerHTML='Terpakai: '+money(expTotal)+' • Sisa: '+money(revTotal-expTotal)+'<br>Kas masuk bln ini: '+money(cashInTotal);
+  $('revsub').innerHTML='Kas masuk: '+money(cashInTotal)+' • Terpakai: '+money(expTotal)+'<br>Sisa kas: '+money(sisaKas);
+  $('dashperiod').textContent='Periode aktif: '+labelBulan(monthNow);
 
   const curPkg=$('cpackage').value;
   const editingCustId=Number($('cid').value||0);
@@ -714,16 +791,23 @@ function render(){
     '<br><button type="button" class="small" onclick="editPackage('+p.id+')">Edit</button>'+
     '<button type="button" class="small danger" onclick="deletePackage('+p.id+')">Hapus</button></div>'
   ).join('');
-  $('dashdue').innerHTML=dueList.length?dueList.map((c,idx)=>{
+
+  dueEntries.sort((a,b)=>(b.isArrears-a.isArrears)||(b.unpaidMonths.length-a.unpaidMonths.length)||String(a.customer.name||'').localeCompare(String(b.customer.name||'')));
+  $('dashdue').innerHTML=dueEntries.length?dueEntries.map((entry,idx)=>{
+    const c=entry.customer;
     const pkg=findMatchingPackage(c);
     const subText=pkg?.speed?esc(pkg.speed):(c.package_name?esc(c.package_name):money(c.monthly_fee||0));
-    const isArrears=payments.some(p=>Number(p.customer_id)===Number(c.id)&&!isPaid(p)&&!paidSet.has(Number(c.id)));
-    return '<div class="due-item"><div class="due-left"><div class="due-num">'+(idx+1)+'.</div><div><div class="due-name">'+esc(c.name)+' <small>('+esc(formatCustCode(c))+')</small></div><div class="due-pkg">'+subText+'</div></div></div>'+
-      '<div class="due-actions"><span class="pill-status '+(isArrears?'pill-tunggakan':'pill-belum')+'">'+
-      (isArrears?'Tunggakan':'Belum Bayar')+'</span>'+
-      '<button type="button" class="warn-link" onclick="sendReminderById('+c.id+')">🕒 Kirim Peringatan</button>'+
-      '<button type="button" class="doc-btn" title="Cetak JPG" onclick="openInvoiceForCustomer('+c.id+')">📄</button></div></div>';
-  }).join(''):'<p class="badge-ok">Semua '+active.length+' pelanggan aktif sudah lunas pada bulan '+esc(labelBulan(monthNow))+'.</p>';
+    const blnCount=entry.unpaidMonths.length;
+    const totalDue=blnCount*Number(c.monthly_fee||0);
+    const badgeLabel=entry.isArrears?('Tunggakan '+blnCount+' bln'):'Belum Bayar';
+    const reminderPeriod=entry.unpaidMonths.map(labelBulan).join(', ');
+    return '<div class="due-item"><div class="due-left"><div class="due-num">'+(idx+1)+'.</div><div><div class="due-name">'+esc(c.name)+' <small>('+esc(formatCustCode(c))+')</small></div><div class="due-pkg">'+subText+(blnCount>1?' • Total '+money(totalDue):'')+'</div></div></div>'+
+      '<div class="due-actions"><span class="pill-status '+(entry.isArrears?'pill-tunggakan':'pill-belum')+'">'+
+      esc(badgeLabel)+'</span>'+
+      '<button type="button" class="small" onclick="openBillingById('+c.id+',\''+esc(entry.oldestUnpaid)+'\')">Bayar</button>'+
+      '<button type="button" class="warn-link" onclick="sendReminderById('+c.id+',\''+esc(reminderPeriod)+'\')">🕒 Kirim Peringatan</button>'+
+      '<button type="button" class="doc-btn" title="Cetak JPG" onclick="openInvoiceForCustomer('+c.id+',\''+esc(entry.oldestUnpaid)+'\')">📄</button></div></div>';
+  }).join(''):'<p class="badge-ok">Semua '+billedActive.length+' pelanggan aktif sudah lunas pada periode '+esc(labelBulan(monthNow))+'.</p>';
 }
 function resetCustomer(){
   $('customerform').reset();
@@ -772,10 +856,6 @@ $('cpackage').addEventListener('change',()=>{
 $('paycustomer').addEventListener('change',()=>{
   const c=customers.find(x=>Number(x.id)===Number($('paycustomer').value));
   if(c&&Number(c.monthly_fee)>0)$('payamount').value=c.monthly_fee;
-});
-$('paydate').addEventListener('change',()=>{
-  const ym=String($('paydate').value||'').slice(0,7);
-  if(isValidYM(ym))$('paymonth').value=ym;
 });
 
 $('customerform').addEventListener('submit',async e=>{
@@ -897,7 +977,7 @@ async function loadArrears(){
     const rows=list.map((c,idx)=>
       '<tr><td>'+(idx+1)+'</td><td><small><b>'+esc(formatCustCode(c))+'</b></small><br>'+esc(c.name)+'<br><small>'+money(c.monthly_fee)+'/bln</small></td>'+
       '<td>'+esc(c.package_name||'-')+'</td><td><b>'+Number(c.months_count||1)+' bln</b><br>'+
-      '<small class="badge-due">'+esc((c.unpaid_months||[]).join(', '))+'</small></td>'+
+      '<small class="badge-due">'+esc((c.unpaid_months||[]).map(labelBulan).join(', '))+'</small></td>'+
       '<td><b class="badge-due">'+money(c.total_due||c.monthly_fee)+'</b></td></tr>'
     ).join('');
     $('arrearrows').innerHTML='<p><small>Total tunggakan: <b class="badge-due">'+money(d.total_arrears||0)+'</b></small></p>'+
@@ -909,13 +989,14 @@ async function loadReport(){
     const m=$('reportmonth').value||monthNow;
     const d=await api('/report?month='+encodeURIComponent(m));
     const expTotal=Number(d.expense_total||0);
-    const netTotal=Number(d.net_total!=null?d.net_total:(Number(d.total||0)-expTotal));
+    const cashInTotal=Number(d.cash_in_total!=null?d.cash_in_total:d.total||0);
+    const netCash=Number(d.net_cash_total!=null?d.net_cash_total:(cashInTotal-expTotal));
     const expRows=(d.expenses||[]).map(x=>
       '<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(x.notes||'-')+'</td>'+
       '<td><span class="badge-due">-'+money(x.amount)+'</span></td></tr>'
     ).join('');
-    $('reportdata').innerHTML='<h3>Total Lunas ('+esc(labelBulan(m))+'): '+money(d.total)+'</h3>'+
-      '<p><small>'+d.count+' lunas • Terpakai: '+money(expTotal)+' • Sisa: '+money(netTotal)+'</small></p>'+
+    $('reportdata').innerHTML='<h3>Tagihan Lunas ('+esc(labelBulan(m))+'): '+money(d.total)+'</h3>'+
+      '<p><small>'+d.count+' lunas • Kas masuk: '+money(cashInTotal)+' • Terpakai: '+money(expTotal)+' • Sisa kas: '+money(netCash)+'</small></p>'+
       '<div class="wrap"><table><tr><th>Tanggal</th><th>Nama / Keperluan</th><th>Nominal</th></tr>'+
       (d.items||[]).map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+'</td><td>'+money(p.amount)+'</td></tr>').join('')+
       expRows+'</table></div>';
@@ -2071,18 +2152,22 @@ async function apiHandler(req,env,url){
   if(path==='/report'&&method==='GET'){
     const rawMonth=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
     const month=/^\d{4}-\d{2}$/.test(rawMonth)?rawMonth:new Date().toISOString().slice(0,7);
-    const [d,expRes]=await Promise.all([
+    const [d,cashRes,expRes]=await Promise.all([
       db.prepare("SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id WHERE COALESCE(NULLIF(payments.billing_month,''),substr(payments.payment_date,1,7))=? AND COALESCE(payments.status,'paid')!='unpaid' ORDER BY payments.payment_date DESC").bind(month).all(),
+      db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM payments WHERE substr(payment_date,1,7)=? AND COALESCE(status,'paid')!='unpaid'").bind(month).first(),
       db.prepare('SELECT * FROM expenses WHERE substr(expense_date,1,7)=? ORDER BY expense_date DESC, id DESC').bind(month).all()
     ]);
     const total=d.results.reduce((sum,p)=>sum+Number(p.amount),0);
+    const cashInTotal=Number(cashRes?.total||0);
     const expenseTotal=(expRes.results||[]).reduce((sum,x)=>sum+Number(x.amount),0);
     return json({
       items:d.results,
       expenses:expRes.results||[],
       total,
+      cash_in_total:cashInTotal,
       expense_total:expenseTotal,
       net_total:total-expenseTotal,
+      net_cash_total:cashInTotal-expenseTotal,
       count:d.results.length
     });
   }
@@ -2147,6 +2232,7 @@ export default {
       return new Response(renderSharePage(row),{
         headers:{
           'content-type':'text/html; charset=UTF-8',
+          'cache-control':'no-store, max-age=0',
           'x-content-type-options':'nosniff',
           'referrer-policy':'same-origin'
         }
@@ -2155,6 +2241,7 @@ export default {
     return new Response(html,{
       headers:{
         'content-type':'text/html; charset=UTF-8',
+        'cache-control':'no-store, max-age=0',
         'x-content-type-options':'nosniff',
         'referrer-policy':'same-origin',
         'content-security-policy':"default-src 'self'; img-src 'self' https://raw.githubusercontent.com data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
