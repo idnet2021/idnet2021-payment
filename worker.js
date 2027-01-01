@@ -328,6 +328,9 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
           </div>
         </div>
 
+        <label>Periode tunggakan (opsional)</label>
+        <input id="inv_arrears_periods" placeholder="Contoh: Desember 2026, Januari 2027">
+
         <label>Status pembayaran</label>
         <select id="invstatus" onchange="syncInvoiceStatusUI()">
           <option value="LUNAS">LUNAS</option>
@@ -438,20 +441,6 @@ function safeSlug(val){
   }
   return out;
 }
-function monthRangeClient(startYM,endYM){
-  if(!isValidYM(startYM)||!isValidYM(endYM)||startYM>endYM)return isValidYM(endYM)?[endYM]:[];
-  let [y,m]=startYM.split('-').map(Number);
-  const [ey,em]=endYM.split('-').map(Number);
-  const out=[];
-  let guard=0;
-  while((y<ey||(y===ey&&m<=em))&&guard<60){
-    out.push(y+'-'+String(m).padStart(2,'0'));
-    m++;
-    if(m>12){m=1;y++;}
-    guard++;
-  }
-  return out;
-}
 
 $('paydate').value=today;
 $('paymonth').value=monthNow;
@@ -468,7 +457,6 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const formatCustCode=c=>String(c?.customer_code||'').trim()||('IDN-'+String(Number(c?.id||0)).padStart(3,'0'));
 const isPaid=p=>(p.status||'paid')!=='unpaid';
 const payBulan=p=>isValidYM(p.billing_month)?p.billing_month:String(p.payment_date||'').slice(0,7);
-const payTanggalBulan=p=>String(p.payment_date||'').slice(0,7);
 const expBulan=x=>String(x.expense_date||'').slice(0,7);
 
 function labelBulan(ym){
@@ -581,11 +569,12 @@ function openInvoiceFromDash(){
   page('invoice');
   syncInvoiceStatusUI();
 }
-function openInvoiceForCustomer(id,targetMonth=''){
+function openInvoiceForCustomer(id,targetMonth='',arrearsText=''){
   page('invoice');
   $('invcustomer').value=String(id);
   fillInvoiceFromCustomer();
   if(isValidYM(targetMonth))$('invperiod').value=targetMonth;
+  if(arrearsText)$('inv_arrears_periods').value=arrearsText;
 }
 function syncInvoiceStatusUI(){
   const isLunas=String($('invstatus').value||'').toUpperCase()==='LUNAS';
@@ -598,6 +587,7 @@ syncInvoiceStatusUI();
 function fillInvoiceFromCustomer(){
   const id=Number($('invcustomer').value);
   if(!id){
+    $('inv_arrears_periods').value='';
     syncInvoiceStatusUI();
     return;
   }
@@ -608,6 +598,10 @@ function fillInvoiceFromCustomer(){
   $('invaddress').value=c.address||'';
   $('invphone').value=c.phone||'';
   $('invamount').value=c.monthly_fee||'';
+  const arItem=(arrearsSummary.items||[]).find(x=>Number(x.id)===id);
+  $('inv_arrears_periods').value=arItem?.unpaid_months?.length
+    ?arItem.unpaid_months.map(labelBulan).join(', ')
+    :'';
   const lastPay=payments.find(p=>Number(p.customer_id)===id);
   if(lastPay){
     $('invstatus').value=isPaid(lastPay)?'LUNAS':'BELUM BAYAR';
@@ -791,7 +785,7 @@ function render(){
       esc(badgeLabel)+'</span>'+
       '<button type="button" class="small due-pay-btn" data-id="'+c.id+'" data-month="'+esc(entry.oldestUnpaid)+'">Bayar</button>'+
       '<button type="button" class="warn-link due-warn-btn" data-id="'+c.id+'" data-period="'+esc(reminderPeriod)+'">🕒 Kirim Peringatan</button>'+
-      '<button type="button" class="doc-btn due-jpg-btn" title="Cetak JPG" data-id="'+c.id+'" data-month="'+esc(entry.oldestUnpaid)+'">📄</button></div></div>';
+      '<button type="button" class="doc-btn due-jpg-btn" title="Cetak JPG" data-id="'+c.id+'" data-month="'+esc(entry.oldestUnpaid)+'" data-period="'+esc(reminderPeriod)+'">📄</button></div></div>';
   }).join(''):'<p class="badge-ok">Semua '+billedActive.length+' pelanggan aktif sudah lunas pada periode '+esc(labelBulan(monthNow))+'.</p>';
 }
 $('dashdue').addEventListener('click',e=>{
@@ -800,7 +794,7 @@ $('dashdue').addEventListener('click',e=>{
   const warnBtn=e.target.closest('.due-warn-btn');
   if(warnBtn){sendReminderById(warnBtn.dataset.id,warnBtn.dataset.period);return;}
   const jpgBtn=e.target.closest('.due-jpg-btn');
-  if(jpgBtn){openInvoiceForCustomer(jpgBtn.dataset.id,jpgBtn.dataset.month);}
+  if(jpgBtn){openInvoiceForCustomer(jpgBtn.dataset.id,jpgBtn.dataset.month,jpgBtn.dataset.period||'');}
 });
 function resetCustomer(){
   $('customerform').reset();
@@ -1049,7 +1043,10 @@ function loadInvoiceLogo(){
 }
 async function createInvoiceImage(data){
   const isLunas=String(data.status||'').toUpperCase()==='LUNAS';
-  const canvasH=isLunas?1750:1720;
+  const hasArrears=Boolean(String(data.arrearsPeriods||'').trim());
+  const detH=hasArrears?345:295;
+  const shift=hasArrears?50:0;
+  const canvasH=(isLunas?1750:1720)+shift;
   const canvas=document.createElement('canvas');
   canvas.width=1024;
   canvas.height=canvasH;
@@ -1148,7 +1145,7 @@ async function createInvoiceImage(data){
   });
 
   const detTop=805;
-  roundedRect(ctx,32,detTop,960,295,28,'#ffffff','#9cc9ed');
+  roundedRect(ctx,32,detTop,960,detH,28,'#ffffff','#9cc9ed');
   const detail=ctx.createLinearGradient(32,detTop,992,detTop+95);
   detail.addColorStop(0,'#0750b5');
   detail.addColorStop(1,'#0788ed');
@@ -1166,15 +1163,22 @@ async function createInvoiceImage(data){
   canvasText(ctx,':',465,detTop+202,35,'#111827','bold');
   canvasText(ctx,money(data.amount),960,detTop+202,37,'#111827','bold','right');
 
-  const totalGrad=ctx.createLinearGradient(32,detTop+236,992,detTop+295);
+  if(hasArrears){
+    canvasText(ctx,'Periode Tunggakan',155,detTop+254,30,'#b91c1c','bold');
+    canvasText(ctx,':',465,detTop+254,30,'#b91c1c','bold');
+    canvasText(ctx,String(data.arrearsPeriods).trim(),960,detTop+254,27,'#b91c1c','bold','right');
+  }
+
+  const totTop=detTop+detH-59;
+  const totalGrad=ctx.createLinearGradient(32,totTop,992,detTop+detH);
   totalGrad.addColorStop(0,'#b9e0ff');
   totalGrad.addColorStop(1,'#d8edff');
-  roundedRect(ctx,35,detTop+236,954,56,0,totalGrad,null);
-  canvasText(ctx,'Total Tagihan',72,detTop+264,38,'#063875','bold');
-  roundedRect(ctx,600,detTop+241,375,46,14,'#063875',null);
-  canvasText(ctx,money(data.amount),955,detTop+264,37,'#ffffff','bold','right');
+  roundedRect(ctx,35,totTop,954,56,0,totalGrad,null);
+  canvasText(ctx,'Total Tagihan',72,totTop+28,38,'#063875','bold');
+  roundedRect(ctx,600,totTop+5,375,46,14,'#063875',null);
+  canvasText(ctx,money(data.amount),955,totTop+28,37,'#ffffff','bold','right');
 
-  const stBoxTop=1125;
+  const stBoxTop=1125+shift;
   if(isLunas){
     const stPillGrad=ctx.createLinearGradient(70,stBoxTop+50,954,stBoxTop+160);
     stPillGrad.addColorStop(0,'#15803d');
@@ -1206,7 +1210,7 @@ async function createInvoiceImage(data){
     canvasText(ctx,formatTanggal(data.due),285,stBoxTop+323,46,'#b91c1c','bold');
   }
 
-  const footTop=isLunas?1540:1525;
+  const footTop=(isLunas?1540:1525)+shift;
   const footH=canvasH-footTop;
   const foot=ctx.createLinearGradient(0,footTop-20,1024,canvasH);
   foot.addColorStop(0,'#063875');
@@ -1253,6 +1257,7 @@ async function createShareLink(data){
       address:data.address,
       phone:data.phone||'-',
       period:data.period,
+      arrears_periods:data.arrearsPeriods||'',
       amount:Number(data.amount),
       status:data.status,
       method:data.method||'',
@@ -1273,6 +1278,7 @@ $('invoiceform').addEventListener('submit',async e=>{
     address:$('invaddress').value.trim(),
     phone:$('invphone').value.trim(),
     period:$('invperiod').value.trim(),
+    arrearsPeriods:$('inv_arrears_periods').value.trim(),
     amount:Number($('invamount').value),
     status:statusVal,
     method:isLunas?$('invmethod').value:'',
@@ -1341,10 +1347,12 @@ function sendInvoiceWA(){
   const code=$('invcode').value.trim();
   const name=$('invname').value.trim()||'Pelanggan';
   const period=labelBulan($('invperiod').value.trim()||monthNow);
+  const arrearsPeriods=$('inv_arrears_periods').value.trim();
   const amount=money(Number($('invamount').value||0));
   const status=$('invstatus').value||'LUNAS';
   const isLunas=String(status).toUpperCase()==='LUNAS';
   const idBaris=code?('• ID Pelanggan: '+code+NL):'';
+  const arrearsBaris=arrearsPeriods?('• Periode Tunggakan: '+arrearsPeriods+NL):'';
   const infoBaris=isLunas
     ?('• Tanggal Bayar: '+formatTanggal($('invpaydate').value)+NL+'• Metode: '+($('invmethod').value||'CASH'))
     :('• Jatuh Tempo: '+formatTanggal($('invdue').value));
@@ -1355,6 +1363,7 @@ function sendInvoiceWA(){
     'Halo '+name+', berikut informasi tagihan internet IDNET2021:'+NL+
     idBaris+
     '• Periode: '+period+NL+
+    arrearsBaris+
     '• Total: '+amount+NL+
     '• Status: '+status+NL+
     infoBaris+
@@ -1366,6 +1375,7 @@ function sendInvoiceWA(){
 function resetInvoice(){
   $('invoiceform').reset();
   $('invcode').value='';
+  $('inv_arrears_periods').value='';
   $('invdue').value=today;
   $('invpaydate').value=today;
   $('invperiod').value=monthNow;
@@ -1431,6 +1441,7 @@ function renderSharePage(record){
     address:record.address||'',
     phone:record.phone||'-',
     period:record.period||'',
+    arrearsPeriods:record.arrears_periods||'',
     amount:Number(record.amount||0),
     status:record.status||'BELUM BAYAR',
     method:record.method||'CASH',
@@ -1543,7 +1554,10 @@ function loadLogo(){
 (async function(){
   const data=INV_DATA;
   const isLunas=String(data.status||'').toUpperCase()==='LUNAS';
-  const canvasH=isLunas?1750:1720;
+  const hasArrears=Boolean(String(data.arrearsPeriods||'').trim());
+  const detH=hasArrears?345:295;
+  const shift=hasArrears?50:0;
+  const canvasH=(isLunas?1750:1720)+shift;
   const canvas=document.createElement('canvas');
   canvas.width=1024;
   canvas.height=canvasH;
@@ -1641,7 +1655,7 @@ function loadLogo(){
   });
 
   const detTop=805;
-  roundedRect(ctx,32,detTop,960,295,28,'#ffffff','#9cc9ed');
+  roundedRect(ctx,32,detTop,960,detH,28,'#ffffff','#9cc9ed');
   const detail=ctx.createLinearGradient(32,detTop,992,detTop+95);
   detail.addColorStop(0,'#0750b5');
   detail.addColorStop(1,'#0788ed');
@@ -1659,15 +1673,22 @@ function loadLogo(){
   canvasText(ctx,':',465,detTop+202,35,'#111827','bold');
   canvasText(ctx,money(data.amount),960,detTop+202,37,'#111827','bold','right');
 
-  const totalGrad=ctx.createLinearGradient(32,detTop+236,992,detTop+295);
+  if(hasArrears){
+    canvasText(ctx,'Periode Tunggakan',155,detTop+254,30,'#b91c1c','bold');
+    canvasText(ctx,':',465,detTop+254,30,'#b91c1c','bold');
+    canvasText(ctx,String(data.arrearsPeriods).trim(),960,detTop+254,27,'#b91c1c','bold','right');
+  }
+
+  const totTop=detTop+detH-59;
+  const totalGrad=ctx.createLinearGradient(32,totTop,992,detTop+detH);
   totalGrad.addColorStop(0,'#b9e0ff');
   totalGrad.addColorStop(1,'#d8edff');
-  roundedRect(ctx,35,detTop+236,954,56,0,totalGrad,null);
-  canvasText(ctx,'Total Tagihan',72,detTop+264,38,'#063875','bold');
-  roundedRect(ctx,600,detTop+241,375,46,14,'#063875',null);
-  canvasText(ctx,money(data.amount),955,detTop+264,37,'#ffffff','bold','right');
+  roundedRect(ctx,35,totTop,954,56,0,totalGrad,null);
+  canvasText(ctx,'Total Tagihan',72,totTop+28,38,'#063875','bold');
+  roundedRect(ctx,600,totTop+5,375,46,14,'#063875',null);
+  canvasText(ctx,money(data.amount),955,totTop+28,37,'#ffffff','bold','right');
 
-  const stBoxTop=1125;
+  const stBoxTop=1125+shift;
   if(isLunas){
     const stPillGrad=ctx.createLinearGradient(70,stBoxTop+50,954,stBoxTop+160);
     stPillGrad.addColorStop(0,'#15803d');
@@ -1699,7 +1720,7 @@ function loadLogo(){
     canvasText(ctx,formatTanggal(data.due),285,stBoxTop+323,46,'#b91c1c','bold');
   }
 
-  const footTop=isLunas?1540:1525;
+  const footTop=(isLunas?1540:1525)+shift;
   const footH=canvasH-footTop;
   const foot=ctx.createLinearGradient(0,footTop-20,1024,canvasH);
   foot.addColorStop(0,'#063875');
@@ -1855,7 +1876,7 @@ async function ensureSchema(db){
     db.prepare('CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, speed TEXT, monthly_fee INTEGER NOT NULL DEFAULT 0, description TEXT)'),
     db.prepare("CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER NOT NULL, amount INTEGER NOT NULL, payment_date TEXT NOT NULL, billing_month TEXT, status TEXT NOT NULL DEFAULT 'paid', method TEXT NOT NULL DEFAULT 'Cash', notes TEXT)"),
     db.prepare('CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, amount INTEGER NOT NULL, expense_date TEXT NOT NULL, notes TEXT)'),
-    db.prepare('CREATE TABLE IF NOT EXISTS invoice_shares (code TEXT PRIMARY KEY, customer_code TEXT, name TEXT NOT NULL, address TEXT NOT NULL, phone TEXT, period TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, method TEXT, pay_date TEXT, due_date TEXT, created_at TEXT NOT NULL)')
+    db.prepare('CREATE TABLE IF NOT EXISTS invoice_shares (code TEXT PRIMARY KEY, customer_code TEXT, name TEXT NOT NULL, address TEXT NOT NULL, phone TEXT, period TEXT NOT NULL, arrears_periods TEXT, amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, method TEXT, pay_date TEXT, due_date TEXT, created_at TEXT NOT NULL)')
   ]);
   const custCols=(await db.prepare('PRAGMA table_info(customers)').all()).results||[];
   if(!custCols.some(c=>c.name==='customer_code'))await db.prepare('ALTER TABLE customers ADD COLUMN customer_code TEXT').run();
@@ -1863,6 +1884,7 @@ async function ensureSchema(db){
   if(!custCols.some(c=>c.name==='start_month'))await db.prepare('ALTER TABLE customers ADD COLUMN start_month TEXT').run();
   const shareCols=(await db.prepare('PRAGMA table_info(invoice_shares)').all()).results||[];
   if(!shareCols.some(c=>c.name==='customer_code'))await db.prepare('ALTER TABLE invoice_shares ADD COLUMN customer_code TEXT').run();
+  if(!shareCols.some(c=>c.name==='arrears_periods'))await db.prepare('ALTER TABLE invoice_shares ADD COLUMN arrears_periods TEXT').run();
   const pkgCols=(await db.prepare('PRAGMA table_info(packages)').all()).results||[];
   if(!pkgCols.some(c=>c.name==='speed'))await db.prepare('ALTER TABLE packages ADD COLUMN speed TEXT').run();
   const payCols=(await db.prepare('PRAGMA table_info(payments)').all()).results||[];
@@ -1957,10 +1979,11 @@ async function apiHandler(req,env,url){
     const name=String(b.name||'').trim();
     const address=String(b.address||'').trim();
     const period=String(b.period||'').trim();
+    const arrearsPeriods=String(b.arrears_periods||'').trim();
     const amount=Number(b.amount||0);
     if(!name||!address||!period||amount<=0)return json({error:'Data tagihan tidak lengkap.'},400);
     const code=makeShareCode();
-    await db.prepare('INSERT INTO invoice_shares(code,customer_code,name,address,phone,period,amount,status,method,pay_date,due_date,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+    await db.prepare('INSERT INTO invoice_shares(code,customer_code,name,address,phone,period,arrears_periods,amount,status,method,pay_date,due_date,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(
         code,
         String(b.customer_code||'').trim(),
@@ -1968,6 +1991,7 @@ async function apiHandler(req,env,url){
         address,
         String(b.phone||'-').trim()||'-',
         period,
+        arrearsPeriods,
         amount,
         String(b.status||'BELUM BAYAR').trim()||'BELUM BAYAR',
         String(b.method||'').trim(),
