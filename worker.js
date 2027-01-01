@@ -183,7 +183,7 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
       <div class="kpi-card kpi-1"><span class="kpi-label">Pelanggan Aktif</span><div id="totalcust" class="kpi-val">0</div><div id="custsub" class="kpi-sub">Tertagih periode ini: 0</div></div>
       <div class="kpi-card kpi-2"><span class="kpi-label">Sudah Bayar (Periode Ini)</span><div id="paidcount" class="kpi-val">0</div><div id="paidsub" class="kpi-sub">Basis tagihan aktif</div></div>
       <div class="kpi-card kpi-3"><span class="kpi-label">Belum Bayar (Periode Ini)</span><div id="duecount" class="kpi-val">0</div><div id="duesub" class="kpi-sub">Tunggakan lintas bulan: 0</div></div>
-      <div class="kpi-card kpi-4"><span class="kpi-label">Tagihan Lunas (Periode Ini)</span><div id="revenue" class="kpi-val">Rp0</div><div id="revsub" class="kpi-sub">Kas masuk: Rp0 • Terpakai: Rp0 • Sisa: Rp0</div></div>
+      <div class="kpi-card kpi-4"><span class="kpi-label">Lunas Periode Ini</span><div id="revenue" class="kpi-val">Rp0</div><div id="revsub" class="kpi-sub">Kas masuk: Rp0 • Pindahan: Rp0<br>Terpakai: Rp0 • Sisa kas: Rp0</div></div>
     </div>
 
     <section id="dashboard" class="section-box">
@@ -396,6 +396,8 @@ small{color:var(--muted)}.badge-ok{color:#15803d;font-weight:700}.badge-due{colo
 <script>
 const $=id=>document.getElementById(id);
 let customers=[],packages=[],payments=[],expenses=[];
+let cashSummary={prev_cash_in:0,prev_expense:0,carry_over:0,month_cash_in:0,month_expense:0,sisa_kas:0};
+let arrearsSummary={items:[],total_arrears:0};
 let invoiceBlob=null;
 let lastShareUrl='';
 function localToday(){
@@ -619,13 +621,14 @@ function fillInvoiceFromCustomer(){
 async function refresh(){
   today=localToday();
   monthNow=today.slice(0,7);
-  const d=await api('/data');
+  const d=await api('/data?month='+encodeURIComponent(monthNow));
   customers=d.customers||[];
   packages=d.packages||[];
   payments=d.payments||[];
   expenses=d.expenses||[];
-  render();
+  if(d.cash_summary)cashSummary=d.cash_summary;
   await loadArrears();
+  render();
   await loadReport();
 }
 function sendReminderById(id,periodeLabel=''){
@@ -694,11 +697,11 @@ function renderPayments(){
   }).join('');
 }
 function renderExpenses(){
-  const monthExpList=expenses.filter(x=>expBulan(x)===monthNow);
-  const expTotal=monthExpList.reduce((a,x)=>a+Number(x.amount),0);
-  const cashInTotal=payments.filter(p=>payTanggalBulan(p)===monthNow&&isPaid(p)).reduce((a,p)=>a+Number(p.amount),0);
-  const remTotal=cashInTotal-expTotal;
-  $('expsummary').innerHTML='<p><small>Bulan <b>'+esc(labelBulan(monthNow))+'</b> — Kas Masuk: <b>'+money(cashInTotal)+'</b> | Terpakai: <b class="badge-due">'+money(expTotal)+'</b> | Sisa Kas: <b class="'+(remTotal>=0?'badge-ok':'badge-due')+'">'+money(remTotal)+'</b></small></p>';
+  const cashInTotal=Number(cashSummary.month_cash_in||0);
+  const expTotal=Number(cashSummary.month_expense||0);
+  const carryOver=Number(cashSummary.carry_over||0);
+  const remTotal=Number(cashSummary.sisa_kas!=null?cashSummary.sisa_kas:(carryOver+cashInTotal-expTotal));
+  $('expsummary').innerHTML='<p><small>Bulan <b>'+esc(labelBulan(monthNow))+'</b> — Pindahan: <b>'+money(carryOver)+'</b> | Kas Masuk: <b>'+money(cashInTotal)+'</b> | Terpakai: <b class="badge-due">'+money(expTotal)+'</b> | Sisa Kas: <b class="'+(remTotal>=0?'badge-ok':'badge-due')+'">'+money(remTotal)+'</b></small></p>';
   $('expenserows').innerHTML=expenses.slice(0,100).map(x=>
     '<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(x.notes||'-')+'<br><small>Bulan '+esc(expBulan(x)||'-')+'</small></td>'+
     '<td>'+money(x.amount)+'</td><td><button type="button" class="small danger" onclick="deleteExpense('+x.id+')">Hapus</button></td></tr>'
@@ -706,45 +709,27 @@ function renderExpenses(){
 }
 function render(){
   const monthPaidList=payments.filter(p=>payBulan(p)===monthNow&&isPaid(p));
-  const cashInMonthList=payments.filter(p=>payTanggalBulan(p)===monthNow&&isPaid(p));
   const paidSet=new Set(monthPaidList.map(p=>Number(p.customer_id)));
   const active=customers.filter(c=>c.status==='active');
   const billedActive=active.filter(c=>!isValidYM(c.start_month)||c.start_month<=monthNow);
 
-  const paidByCust=new Map();
-  const minMonthByCust=new Map();
-  for(const p of payments){
-    const m=payBulan(p);
-    if(!isValidYM(m))continue;
-    const cid=Number(p.customer_id);
-    if(!minMonthByCust.has(cid)||m<minMonthByCust.get(cid))minMonthByCust.set(cid,m);
-    if(isPaid(p)){
-      if(!paidByCust.has(cid))paidByCust.set(cid,new Set());
-      paidByCust.get(cid).add(m);
-    }
-  }
+  const arrearsItems=arrearsSummary.items||[];
+  const arrearsMap=new Map(arrearsItems.map(item=>[Number(item.id),item]));
+  const multiMonthArrearsList=arrearsItems.filter(item=>(item.unpaid_months||[]).some(m=>m<monthNow));
+  const totalArrearsAmount=multiMonthArrearsList.reduce((a,item)=>a+Number(item.total_due||0),0);
 
   const dueEntries=[];
-  let multiMonthArrearsCount=0;
-  let totalArrearsAmount=0;
-
   for(const c of billedActive){
     const cid=Number(c.id);
-    const startM=isValidYM(c.start_month)?c.start_month:(minMonthByCust.get(cid)||monthNow);
-    const months=monthRangeClient(startM,monthNow);
-    const pSet=paidByCust.get(cid)||new Set();
-    const unpaidMonths=months.filter(m=>!pSet.has(m));
+    const serverItem=arrearsMap.get(cid);
+    const unpaidMonths=serverItem?.unpaid_months||[];
     if(unpaidMonths.length>0){
       const isArrears=unpaidMonths.some(m=>m<monthNow);
-      if(isArrears){
-        multiMonthArrearsCount++;
-        totalArrearsAmount+=unpaidMonths.length*Number(c.monthly_fee||0);
-      }
       dueEntries.push({
         customer:c,
         unpaidMonths,
         oldestUnpaid:unpaidMonths[0],
-        unpaidCurrentMonth:!pSet.has(monthNow),
+        totalDue:Number(serverItem?.total_due||(unpaidMonths.length*Number(c.monthly_fee||0))),
         isArrears
       });
     }
@@ -753,18 +738,19 @@ function render(){
   const dueCurrentCount=billedActive.filter(c=>!paidSet.has(Number(c.id))).length;
   const paidCurrentCount=billedActive.filter(c=>paidSet.has(Number(c.id))).length;
   const revTotal=monthPaidList.reduce((a,p)=>a+Number(p.amount),0);
-  const cashInTotal=cashInMonthList.reduce((a,p)=>a+Number(p.amount),0);
-  const expTotal=expenses.filter(x=>expBulan(x)===monthNow).reduce((a,x)=>a+Number(x.amount),0);
-  const sisaKas=cashInTotal-expTotal;
+  const cashInTotal=Number(cashSummary.month_cash_in||0);
+  const expTotal=Number(cashSummary.month_expense||0);
+  const carryOver=Number(cashSummary.carry_over||0);
+  const sisaKas=Number(cashSummary.sisa_kas!=null?cashSummary.sisa_kas:(carryOver+cashInTotal-expTotal));
 
   $('totalcust').textContent=active.length;
   $('custsub').textContent='Periode '+labelBulan(monthNow)+': '+billedActive.length+' tagihan';
   $('paidcount').textContent=paidCurrentCount;
   $('paidsub').textContent='Lunas '+labelBulan(monthNow);
   $('duecount').textContent=dueCurrentCount;
-  $('duesub').textContent='Tunggakan akumulasi: '+multiMonthArrearsCount+' org ('+money(totalArrearsAmount)+')';
+  $('duesub').textContent='Tunggakan akumulasi: '+multiMonthArrearsList.length+' org ('+money(totalArrearsAmount)+')';
   $('revenue').textContent=money(revTotal);
-  $('revsub').innerHTML='Kas masuk: '+money(cashInTotal)+' • Terpakai: '+money(expTotal)+'<br>Sisa kas: '+money(sisaKas);
+  $('revsub').innerHTML='Kas masuk: '+money(cashInTotal)+' • Pindahan: '+money(carryOver)+'<br>Terpakai: '+money(expTotal)+' • Sisa kas: '+money(sisaKas);
   $('dashperiod').textContent='Periode aktif: '+labelBulan(monthNow);
 
   const curPkg=$('cpackage').value;
@@ -798,10 +784,9 @@ function render(){
     const pkg=findMatchingPackage(c);
     const subText=pkg?.speed?esc(pkg.speed):(c.package_name?esc(c.package_name):money(c.monthly_fee||0));
     const blnCount=entry.unpaidMonths.length;
-    const totalDue=blnCount*Number(c.monthly_fee||0);
     const badgeLabel=entry.isArrears?('Tunggakan '+blnCount+' bln'):'Belum Bayar';
     const reminderPeriod=entry.unpaidMonths.map(labelBulan).join(', ');
-    return '<div class="due-item"><div class="due-left"><div class="due-num">'+(idx+1)+'.</div><div><div class="due-name">'+esc(c.name)+' <small>('+esc(formatCustCode(c))+')</small></div><div class="due-pkg">'+subText+(blnCount>1?' • Total '+money(totalDue):'')+'</div></div></div>'+
+    return '<div class="due-item"><div class="due-left"><div class="due-num">'+(idx+1)+'.</div><div><div class="due-name">'+esc(c.name)+' <small>('+esc(formatCustCode(c))+')</small></div><div class="due-pkg">'+subText+(blnCount>1?' • Total '+money(entry.totalDue):'')+'</div></div></div>'+
       '<div class="due-actions"><span class="pill-status '+(entry.isArrears?'pill-tunggakan':'pill-belum')+'">'+
       esc(badgeLabel)+'</span>'+
       '<button type="button" class="small due-pay-btn" data-id="'+c.id+'" data-month="'+esc(entry.oldestUnpaid)+'">Bayar</button>'+
@@ -977,6 +962,9 @@ async function loadArrears(){
   try{
     const m=$('arrearmonth').value||monthNow;
     const d=await api('/arrears?month='+encodeURIComponent(m));
+    if(m===monthNow){
+      arrearsSummary={items:d.items||[],total_arrears:Number(d.total_arrears||0)};
+    }
     const list=d.items||[];
     if(!list.length){
       $('arrearrows').innerHTML='<p class="badge-ok">Tidak ada tunggakan pada bulan '+esc(labelBulan(m))+' (semua lunas).</p>';
@@ -998,13 +986,14 @@ async function loadReport(){
     const d=await api('/report?month='+encodeURIComponent(m));
     const expTotal=Number(d.expense_total||0);
     const cashInTotal=Number(d.cash_in_total!=null?d.cash_in_total:d.total||0);
-    const netCash=Number(d.net_cash_total!=null?d.net_cash_total:(cashInTotal-expTotal));
+    const carryOver=Number(d.carry_over||0);
+    const netCash=Number(d.sisa_kas!=null?d.sisa_kas:(carryOver+cashInTotal-expTotal));
     const expRows=(d.expenses||[]).map(x=>
       '<tr><td>'+esc(x.expense_date)+'</td><td>'+esc(x.notes||'-')+'</td>'+
       '<td><span class="badge-due">-'+money(x.amount)+'</span></td></tr>'
     ).join('');
     $('reportdata').innerHTML='<h3>Tagihan Lunas ('+esc(labelBulan(m))+'): '+money(d.total)+'</h3>'+
-      '<p><small>'+d.count+' lunas • Kas masuk: '+money(cashInTotal)+' • Terpakai: '+money(expTotal)+' • Sisa kas: '+money(netCash)+'</small></p>'+
+      '<p><small>'+d.count+' lunas • Pindahan: '+money(carryOver)+' • Kas masuk: '+money(cashInTotal)+' • Terpakai: '+money(expTotal)+' • Sisa kas: '+money(netCash)+'</small></p>'+
       '<div class="wrap"><table><tr><th>Tanggal</th><th>Nama / Keperluan</th><th>Nominal</th></tr>'+
       (d.items||[]).map(p=>'<tr><td>'+esc(p.payment_date)+'</td><td>'+esc(p.customer_name||'-')+'</td><td>'+money(p.amount)+'</td></tr>').join('')+
       expRows+'</table></div>';
@@ -1896,6 +1885,28 @@ async function resolvePackageRef(db,rawPkgId,rawPkgName){
   return {package_id:null,package_name:pkgNameClean};
 }
 
+async function computeCashSummary(db,month){
+  const [prevCashRes,prevExpRes,monthCashRes,monthExpRes]=await Promise.all([
+    db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM payments WHERE substr(payment_date,1,7) < ? AND COALESCE(status,'paid')!='unpaid'").bind(month).first(),
+    db.prepare('SELECT COALESCE(SUM(amount),0) AS total FROM expenses WHERE substr(expense_date,1,7) < ?').bind(month).first(),
+    db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM payments WHERE substr(payment_date,1,7) = ? AND COALESCE(status,'paid')!='unpaid'").bind(month).first(),
+    db.prepare('SELECT COALESCE(SUM(amount),0) AS total FROM expenses WHERE substr(expense_date,1,7) = ?').bind(month).first()
+  ]);
+  const prevCashIn=Number(prevCashRes?.total||0);
+  const prevExpense=Number(prevExpRes?.total||0);
+  const carryOver=prevCashIn-prevExpense;
+  const monthCashIn=Number(monthCashRes?.total||0);
+  const monthExpense=Number(monthExpRes?.total||0);
+  return {
+    prev_cash_in:prevCashIn,
+    prev_expense:prevExpense,
+    carry_over:carryOver,
+    month_cash_in:monthCashIn,
+    month_expense:monthExpense,
+    sisa_kas:carryOver+monthCashIn-monthExpense
+  };
+}
+
 async function apiHandler(req,env,url){
   const path=url.pathname.replace(/^\/api/,'');
   const method=req.method;
@@ -1969,17 +1980,21 @@ async function apiHandler(req,env,url){
   }
 
   if(path==='/data'&&method==='GET'){
-    const [c,p,pay,exp]=await Promise.all([
+    const rawMonth=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
+    const month=/^\d{4}-\d{2}$/.test(rawMonth)?rawMonth:new Date().toISOString().slice(0,7);
+    const [c,p,pay,exp,cashSummary]=await Promise.all([
       db.prepare('SELECT * FROM customers ORDER BY name').all(),
       db.prepare('SELECT * FROM packages ORDER BY monthly_fee').all(),
       db.prepare('SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id ORDER BY payments.id DESC LIMIT 200').all(),
-      db.prepare('SELECT * FROM expenses ORDER BY id DESC LIMIT 200').all()
+      db.prepare('SELECT * FROM expenses ORDER BY id DESC LIMIT 200').all(),
+      computeCashSummary(db,month)
     ]);
     return json({
       customers:c.results,
       packages:p.results,
       payments:pay.results,
-      expenses:exp.results
+      expenses:exp.results,
+      cash_summary:cashSummary
     });
   }
 
@@ -2160,20 +2175,22 @@ async function apiHandler(req,env,url){
   if(path==='/report'&&method==='GET'){
     const rawMonth=url.searchParams.get('month')||new Date().toISOString().slice(0,7);
     const month=/^\d{4}-\d{2}$/.test(rawMonth)?rawMonth:new Date().toISOString().slice(0,7);
-    const [d,cashRes,expRes]=await Promise.all([
+    const [d,expRes,cashSummary]=await Promise.all([
       db.prepare("SELECT payments.*,customers.name AS customer_name FROM payments LEFT JOIN customers ON customers.id=payments.customer_id WHERE COALESCE(NULLIF(payments.billing_month,''),substr(payments.payment_date,1,7))=? AND COALESCE(payments.status,'paid')!='unpaid' ORDER BY payments.payment_date DESC").bind(month).all(),
-      db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM payments WHERE substr(payment_date,1,7)=? AND COALESCE(status,'paid')!='unpaid'").bind(month).first(),
-      db.prepare('SELECT * FROM expenses WHERE substr(expense_date,1,7)=? ORDER BY expense_date DESC, id DESC').bind(month).all()
+      db.prepare('SELECT * FROM expenses WHERE substr(expense_date,1,7)=? ORDER BY expense_date DESC, id DESC').bind(month).all(),
+      computeCashSummary(db,month)
     ]);
     const total=d.results.reduce((sum,p)=>sum+Number(p.amount),0);
-    const cashInTotal=Number(cashRes?.total||0);
-    const expenseTotal=(expRes.results||[]).reduce((sum,x)=>sum+Number(x.amount),0);
+    const cashInTotal=cashSummary.month_cash_in;
+    const expenseTotal=cashSummary.month_expense;
     return json({
       items:d.results,
       expenses:expRes.results||[],
       total,
       cash_in_total:cashInTotal,
+      carry_over:cashSummary.carry_over,
       expense_total:expenseTotal,
+      sisa_kas:cashSummary.sisa_kas,
       net_total:total-expenseTotal,
       net_cash_total:cashInTotal-expenseTotal,
       count:d.results.length
